@@ -84,6 +84,10 @@ function maylaDatei(n) {
   return f ? path.join(dir, f) : null;
 }
 
+function ordnerInhalt(dir) {
+  try { return fs.readdirSync(dir).filter((x) => !x.startsWith('.')); } catch { return []; }
+}
+
 function medienPfad(n, datei) {
   return path.join(PRIV, 'medien', `tuer-${nn(n)}`, datei);
 }
@@ -122,8 +126,15 @@ function pruefe(n, t) {
   }
   if (n === 24 && a.typ !== 'finalcode') fehler.push('Tür 24 muss den Typ „finalcode“ haben');
   if (n === 24 && !t.loesung?.geschenk) fehler.push('loesung.geschenk fehlt');
-  if (n !== 24 && !maylaDatei(n)) fehler.push(`Mayla-Foto fehlt (private/mayla/mayla-${nn(n)}.jpg)`);
-  for (const f of referenzierteDateien(n, t)) if (!fs.existsSync(f)) fehler.push(`Datei fehlt: ${path.relative(ROOT, f)}`);
+  if (n !== 24 && !maylaDatei(n)) {
+    const da = ordnerInhalt(path.join(PRIV, 'mayla')).filter((x) => x.toLowerCase().includes(`mayla-${nn(n)}`) || x.toLowerCase().includes(`mayla-${n}.`) || x.toLowerCase().includes(`mayla ${n}`));
+    fehler.push(`Mayla-Foto fehlt: erwartet private/mayla/mayla-${nn(n)}.jpg (oder .jpeg/.png/.webp)` + (da.length ? ` – gefunden wurde aber: ${da.join(', ')}` : ''));
+  }
+  for (const f of referenzierteDateien(n, t)) {
+    if (fs.existsSync(f)) continue;
+    const da = ordnerInhalt(path.dirname(f));
+    fehler.push(`Datei fehlt: ${path.relative(ROOT, f)}` + (da.length ? ` – im Ordner liegen: ${da.join(', ')}` : ' – der Ordner ist leer'));
+  }
   return fehler;
 }
 
