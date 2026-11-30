@@ -71,7 +71,7 @@ Du siehst eine Liste aller 24 Türchen:
 ```bash
 npm run vorschau
 ```
-Dann im Browser öffnen:
+Im Terminal steht dann die Adresse (meist `http://localhost:8080/`, unter Windows manchmal ein anderer Port wie `5173` – einfach die angezeigte nehmen). Im Browser öffnen:
 - `http://localhost:8080/?datum=2026-12-24` → tut so, als wäre der 24.12.; alle fertigen Türchen sind klickbar
 - `http://localhost:8080/?reset&datum=2026-12-24` → setzt deinen lokalen Test-Fortschritt zurück
 
