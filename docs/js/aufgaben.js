@@ -1,6 +1,6 @@
 // Wiederverwendbare Bausteine: Medien (Bild, Audio, Video, YouTube, Zoom, Hinweise)
 // und Antwort-Typen (Freitext, Auswahl, Schätzung, Zuordnung, Memory, Bilder, Finalcode).
-import { antwortString } from './kern.js?v=7ed00d51';
+import { antwortString } from './kern.js?v=33e3eca2';
 
 export function el(tag, attrs = {}, ...kinder) {
   const e = document.createElement(tag);
