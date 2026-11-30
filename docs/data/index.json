@@ -1,5 +1,9 @@
 {
   "jahr": 2026,
   "widmung": "",
-  "tueren": {}
+  "tueren": {
+    "1": "3d7cae81",
+    "2": "fab9f3a2",
+    "3": "79a910c7"
+  }
 }
