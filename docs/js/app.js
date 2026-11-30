@@ -229,7 +229,7 @@ async function oeffneTuer(n) {
         meldung.className = 'meldung falsch wackeln';
         const saetze = aufgabe.falsch?.length ? aufgabe.falsch : FALSCH;
         const satz = saetze[Math.floor(Math.random() * saetze.length)];
-        meldung.textContent = r.gesamt > 1 && r.richtig > 0 ? `${r.richtig} von ${r.gesamt} richtig. ${satz}` : satz;
+        meldung.textContent = r.gesamt > 1 ? `${r.richtig} von ${r.gesamt} richtig. ${satz}` : satz;
       }
     },
   });
