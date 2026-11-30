@@ -279,7 +279,8 @@ async function baueTuer(n, t) {
     else warnungen.push(`Tür ${n}: unbekannter Medientyp „${m.typ}“ wird ignoriert`);
   }
 
-  const aufgabe = { titel: t.titel, untertitel: t.untertitel || '', text: t.aufgabe, medien, antwort: oeffentlich };
+  const falsch = Array.isArray(t.falschMeldungen) ? t.falschMeldungen.filter((x) => typeof x === 'string' && x.trim()) : [];
+  const aufgabe = { titel: t.titel, untertitel: t.untertitel || '', text: t.aufgabe, medien, antwort: oeffentlich, falsch: falsch.length ? falsch : undefined };
 
   // Lösung
   const l = t.loesung || {};

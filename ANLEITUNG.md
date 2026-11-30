@@ -131,6 +131,12 @@ Kombinieren geht: Unter `"medien"` kannst du bei **jedem** Typ Bilder, Audio, Vi
 ```
 Felder, die mit `_` beginnen (z. B. `_anleitung`), sind nur Notizen für dich.
 
+**Eigene Sätze bei falscher Antwort (optional):** Ohne Angabe wird zufällig einer von fünf allgemeinen Sätzen gezeigt. Für ein Türchen eigene Sätze festlegen:
+```json
+"falschMeldungen": ["Knapp daneben ist auch daneben. Nochmal reinhören?", "Ohren waschen könnte helfen. Versuch’s nochmal!"]
+```
+Bei teilweise richtigen Antworten steht automatisch „2 von 6 richtig.“ davor.
+
 ---
 
 ## F. Wenn etwas hakt

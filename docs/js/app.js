@@ -227,7 +227,8 @@ async function oeffneTuer(n) {
         baueRaster();
       } else {
         meldung.className = 'meldung falsch wackeln';
-        const satz = FALSCH[Math.floor(Math.random() * FALSCH.length)];
+        const saetze = aufgabe.falsch?.length ? aufgabe.falsch : FALSCH;
+        const satz = saetze[Math.floor(Math.random() * saetze.length)];
         meldung.textContent = r.gesamt > 1 && r.richtig > 0 ? `${r.richtig} von ${r.gesamt} richtig. ${satz}` : satz;
       }
     },
