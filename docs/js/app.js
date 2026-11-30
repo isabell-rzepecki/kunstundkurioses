@@ -1,5 +1,5 @@
-import { unb64, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=739e88a1';
-import { baueMedien, baueAntwort, el } from './aufgaben.js?v=739e88a1';
+import { unb64, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=794b78a9';
+import { baueMedien, baueAntwort, el } from './aufgaben.js?v=794b78a9';
 
 // ------------------------------------------------------------ Saalplan
 // Bewusst gemischte Reihenfolge; g = Format (b = breit, h = hoch, g = groß)
@@ -105,7 +105,7 @@ function baueRaster() {
     b.setAttribute('aria-label', `Türchen ${n}` + (z === 'zu' ? ', noch geschlossen' : z === 'erworben' ? ', gelöst' : ''));
     if (z === 'zu' || z === 'klemmt') b.setAttribute('aria-disabled', 'true');
     b.append(el('span', { class: 'tuer-foto' }), el('span', { class: 'tuer-nr' }, String(n)));
-    const schild = z === 'zu' ? `ab ${n}.12.` : z === 'klemmt' ? null : z === 'erworben' ? 'erworben' : tageBis(n) === 0 ? 'heute neu' : 'offen';
+    const schild = z === 'zu' || z === 'klemmt' ? null : z === 'erworben' ? 'erworben' : tageBis(n) === 0 ? 'heute neu' : 'offen';
     if (schild) b.append(el('span', { class: 'tuer-schild' }, schild));
     if (z === 'zu' || z === 'klemmt') {
       const schloss = el('span', { class: 'schloss', 'aria-hidden': 'true' });
