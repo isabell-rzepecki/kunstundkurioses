@@ -1,5 +1,5 @@
-import { unb64, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=2b9e422a';
-import { baueMedien, baueAntwort, el } from './aufgaben.js?v=2b9e422a';
+import { unb64, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=2be327f7';
+import { baueMedien, baueAntwort, el } from './aufgaben.js?v=2be327f7';
 
 // ------------------------------------------------------------ Saalplan
 // Bewusst gemischte Reihenfolge; g = Format (b = breit, h = hoch, g = groß)
@@ -185,7 +185,7 @@ async function oeffneTuer(n) {
   );
   if (aufgabe.untertitel) kopf.append(el('p', { class: 'exponat-unter' }, aufgabe.untertitel));
   const aufgabeBox = el('section', { class: 'aufgabe' }, kopf);
-  if (aufgabe.text) aufgabeBox.append(el('p', { class: 'aufgabe-text' }, aufgabe.text));
+  if (aufgabe.text) aufgabeBox.append(absaetze('aufgabe-text', aufgabe.text));
   aufgabeBox.append(baueMedien(aufgabe.medien || [], zeigeGross));
   inhalt.append(aufgabeBox);
 
@@ -234,6 +234,13 @@ async function oeffneTuer(n) {
   inhalt.append(antwort.el, meldung);
 }
 
+/** Text mit Leerzeilen in echte Absätze aufteilen. */
+function absaetze(klasse, text) {
+  const box = el('div', { class: `text ${klasse}` });
+  for (const a of String(text).split(/\n\s*\n/)) if (a.trim()) box.append(el('p', {}, a.trim()));
+  return box;
+}
+
 function zeigeLoesung(n, l, box, frisch) {
   box.textContent = '';
   if (frisch) box.classList.add('frisch');
@@ -247,7 +254,7 @@ function zeigeLoesung(n, l, box, frisch) {
       img.addEventListener('click', () => zeigeGross(l.geschenk.bild));
       g.append(img);
     }
-    if (l.geschenk.text) g.append(el('p', { class: 'geschenk-text' }, l.geschenk.text));
+    if (l.geschenk.text) g.append(absaetze('geschenk-text', l.geschenk.text));
     box.append(g);
   }
   if (l.foto) {
@@ -258,7 +265,7 @@ function zeigeLoesung(n, l, box, frisch) {
     fig.addEventListener('click', () => zeigeGross(l.foto));
     box.append(el('p', { class: 'richtig-stempel' }, frisch ? 'Richtig!' : 'Erworben'), fig);
   }
-  if (l.text) box.append(el('p', { class: 'loesung-text' }, l.text));
+  if (l.text) box.append(absaetze('loesung-text', l.text));
   if (l.audio) box.append(el('audio', { controls: '', src: l.audio, preload: 'none' }));
   if (l.youtube) box.append(baueMedien([{ typ: 'youtube', id: l.youtube }], zeigeGross));
   if (l.link?.url && /^https?:\/\//.test(l.link.url)) {
