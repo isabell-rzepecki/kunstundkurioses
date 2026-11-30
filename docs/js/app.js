@@ -1,5 +1,5 @@
-import { unb64, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=d8670ccf';
-import { baueMedien, baueAntwort, el } from './aufgaben.js?v=d8670ccf';
+import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=cf1e9d4e';
+import { baueMedien, baueAntwort, el } from './aufgaben.js?v=cf1e9d4e';
 
 // ------------------------------------------------------------ Saalplan
 // Bewusst gemischte Reihenfolge; g = Format (b = breit, h = hoch, g = groß)
@@ -289,12 +289,84 @@ fenster.addEventListener('close', () => {
   inhalt.textContent = '';
 });
 
+// ------------------------------------------------------------ Fortschritt sichern / übertragen
+// Der Link enthält die gelösten Türchen samt Antworten im #-Teil der Adresse.
+// Der #-Teil wird nie an einen Server geschickt, bleibt also zwischen Browser und Person.
+const SICHERUNG = '#sicherung=';
+
+function sicherungsLink() {
+  const daten = {};
+  for (const [n, f] of Object.entries(FORTSCHRITT)) if (Array.isArray(f?.a)) daten[n] = f.a;
+  const code = b64(text2bytes(JSON.stringify(daten))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return location.origin + location.pathname + SICHERUNG + code;
+}
+
+function sicherungEinlesen() {
+  if (!location.hash.startsWith(SICHERUNG)) return null;
+  const code = location.hash.slice(SICHERUNG.length);
+  history.replaceState(null, '', location.pathname + location.search);
+  try {
+    const roh = code.replace(/-/g, '+').replace(/_/g, '/');
+    const daten = JSON.parse(bytes2text(unb64(roh + '='.repeat((4 - (roh.length % 4)) % 4))));
+    let neu = 0;
+    for (const [n, a] of Object.entries(daten)) {
+      const nr = Number(n);
+      if (!(nr >= 1 && nr <= 24) || !Array.isArray(a) || !a.every((x) => x === null || typeof x === 'string')) continue;
+      if (!FORTSCHRITT[nr]) neu++;
+      FORTSCHRITT[nr] = { a, t: Date.now() };
+    }
+    speichereFortschritt(FORTSCHRITT);
+    return neu;
+  } catch {
+    return -1;
+  }
+}
+
+function zeigeSicherung() {
+  $('#fenster-name').textContent = 'sicherung.exe';
+  fenster.dataset.n = '';
+  inhalt.textContent = '';
+  const anzahl = Object.keys(FORTSCHRITT).length;
+  inhalt.append(el('header', { class: 'exponat-kopf' },
+    el('p', { class: 'exponat-nr' }, 'Sicherungskopie'),
+    el('h2', { id: 'fenster-titel' }, 'Fortschritt sichern'),
+  ));
+  if (!anzahl) {
+    inhalt.append(el('p', { class: 'aufgabe-text' }, 'Noch gibt es nichts zu sichern. Sobald du dein erstes Türchen gelöst hast, kannst du hier deinen persönlichen Sicherungslink erstellen.'));
+  } else {
+    const link = sicherungsLink();
+    inhalt.append(
+      absaetze('aufgabe-text', `Hier ist dein persönlicher Link mit ${anzahl === 1 ? 'deinem gelösten Türchen' : `deinen ${anzahl} gelösten Türchen`}.\n\nÖffne ihn auf einem anderen Gerät, um dort weiterzuspielen – oder bewahre ihn auf, falls dein Browser den Fortschritt mal vergisst. Am einfachsten schickst du ihn dir selbst, z. B. per Nachricht oder Mail.\n\nAchtung: Der Link enthält deine Lösungen. Also lieber nicht weitergeben!`),
+    );
+    const feld = el('input', { class: 'eingabe sicherung-link', type: 'text', readonly: true, value: link, 'aria-label': 'Sicherungslink' });
+    feld.addEventListener('focus', () => feld.select());
+    const meldung = el('p', { class: 'meldung', role: 'status', 'aria-live': 'polite' });
+    const kopieren = el('button', { class: 'knopf knopf-haupt', type: 'button' }, 'Link kopieren');
+    kopieren.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(link); }
+      catch { feld.focus(); feld.select(); try { document.execCommand('copy'); } catch {} }
+      meldung.textContent = 'Kopiert! Jetzt z. B. in eine Nachricht an dich selbst einfügen.';
+    });
+    const knoepfe = el('div', { class: 'sicherung-knoepfe' }, kopieren);
+    if (navigator.share) {
+      const teilen = el('button', { class: 'knopf knopf-link', type: 'button' }, 'An mich schicken …');
+      teilen.addEventListener('click', () => navigator.share({ title: 'Kunst & Kurioses – mein Fortschritt', url: link }).catch(() => {}));
+      knoepfe.append(teilen);
+    }
+    inhalt.append(feld, knoepfe, meldung);
+  }
+  if (!fenster.open) fenster.showModal();
+  fenster.scrollTop = 0;
+}
+$('#sichern').addEventListener('click', zeigeSicherung);
+
 // ------------------------------------------------------------ Start
 async function start() {
   if (istLokal && params.has('reset')) {
     try { localStorage.removeItem(SPEICHER); } catch {}
     FORTSCHRITT = {};
   }
+  const uebernommen = sicherungEinlesen();
   try { INDEX = await holeJson('data/index.json'); } catch { /* noch nichts gebaut */ }
   $('#jahrzeile').textContent = `Dezember ${INDEX.jahr}`;
   if (INDEX.widmung) { const w = $('#widmung'); w.textContent = INDEX.widmung; w.hidden = false; }
@@ -303,6 +375,8 @@ async function start() {
     document.body.prepend(el('div', { class: 'testmodus' }, `TESTMODUS · simuliertes Datum ${nn(heute.d)}.${nn(heute.m)}.${heute.y} · nur auf diesem Rechner sichtbar`));
   }
   baueRaster();
+  if (uebernommen === -1) toast('Dieser Sicherungslink ist leider unvollständig. Bitte kopiere ihn nochmal komplett.');
+  else if (uebernommen !== null) toast(uebernommen ? `Fortschritt übernommen: ${uebernommen} ${uebernommen === 1 ? 'Türchen' : 'Türchen'} wiederhergestellt.` : 'Fortschritt ist schon aktuell – alles da!');
   // Um Mitternacht (oder wenn die Seite lange offen ist) neu prüfen
   let tag = tagNr(heuteBerlin());
   const neuerTag = () => {

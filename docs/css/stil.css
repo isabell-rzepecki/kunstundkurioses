@@ -166,6 +166,10 @@ main { max-width: 1180px; margin: 0 auto; padding: 8px var(--gutter) 24px; }
 /* ---------------------------------------------------------------- Fuß */
 .fuss { max-width: 1180px; margin: 0 auto; padding: 8px var(--gutter) 40px; font: 400 11.5px/1.6 var(--mono); }
 .fuss p { margin: 0; border-top: 1px dashed var(--tinte); padding-top: 12px; }
+.fuss-knopf { margin-top: 14px; text-transform: none; letter-spacing: 0; font-size: 12.5px; text-align: left; line-height: 1.3; }
+.sicherung-link { font: 400 13px/1.3 var(--mono); margin-top: 4px; }
+.sicherung-knoepfe { display: grid; gap: 10px; }
+.sicherung-knoepfe .knopf-link { margin-top: 0; width: 100%; }
 
 /* ---------------------------------------------------------------- Toast */
 .toast {
