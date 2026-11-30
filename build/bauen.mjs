@@ -14,6 +14,7 @@ import {
   normalisiere, antwortString, b64, zufall, aesSchluessel, schluesselAusAntwort,
   verschluesseln, entschluesseln, text2bytes, bytes2text, xorAlle,
 } from '../docs/js/kern.js';
+import { versionenSetzen } from './versionen.mjs';
 
 const BUILD_VERSION = '1';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -362,6 +363,7 @@ async function main() {
   console.log(farbe(1, '\n  KUNST & KURIOSES – Build\n'));
   if (einrichten()) console.log(gelb('  private/ wurde (ergänzt und) mit Vorlagen befüllt. Bitte dort die Inhalte eintragen.\n'));
   await ladeSharp();
+  versionenSetzen();
   fs.mkdirSync(OUT, { recursive: true });
 
   const einst = JSON.parse(fs.readFileSync(path.join(PRIV, 'einstellungen.json'), 'utf8'));
