@@ -150,6 +150,11 @@ main { max-width: 1180px; margin: 0 auto; padding: 8px var(--gutter) 24px; }
 .ist-erworben .tuer-nr { text-shadow: 2px 2px 0 var(--tinte); color: var(--papier-hell); }
 .punkt { position: absolute; top: 9px; right: 9px; width: 18px; height: 18px; border-radius: 50%; background: var(--rot); border: 2px solid var(--papier-hell); box-shadow: 0 0 0 1.5px var(--tinte); z-index: 3; }
 .f-g .punkt { width: 26px; height: 26px; }
+/* Bei abgerundeten Ecken den Punkt nach innen holen, damit er nicht abgeschnitten wird */
+.tuer:nth-child(3n) .punkt { top: 14px; right: 14px; }
+.tuer:nth-child(5n) .punkt { top: 18%; right: 18%; }
+/* Hohe Kacheln: Zahl steht oben, also Punkt nach unten rechts */
+.tuer.f-h:nth-child(n) .punkt { top: auto; bottom: 10px; right: 10px; }
 .punkt-mini { display: inline-block; width: .8em; height: .8em; border-radius: 50%; background: var(--rot); vertical-align: -.05em; border: 1px solid var(--tinte); }
 
 /* ---------------------------------------------------------------- Fuß */
