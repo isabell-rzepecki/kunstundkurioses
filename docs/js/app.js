@@ -10,6 +10,13 @@ const SAALPLAN = [
 ];
 const FARBEN = ['rot', 'tanne', 'pink', 'kobalt', 'limette', 'chrom', 'tinte', 'creme'];
 const SPEICHER = 'kuk.fortschritt.v1';
+const SCHLOSS_SVG = '<svg viewBox="0 0 32 40" width="100%" height="100%">'
+  + '<path d="M9 19V12a7 7 0 0 1 14 0v7" fill="none" stroke="#141414" stroke-width="7" stroke-linecap="round"/>'
+  + '<path d="M9 19V12a7 7 0 0 1 14 0v7" fill="none" stroke="#c9ccd2" stroke-width="3.4" stroke-linecap="round"/>'
+  + '<rect x="2.5" y="17.5" width="27" height="20" rx="4" fill="#dfe1e5" stroke="#141414" stroke-width="2.6"/>'
+  + '<rect x="6" y="20.5" width="20" height="4" rx="2" fill="#fff" opacity=".8"/>'
+  + '<circle cx="16" cy="27" r="3" fill="#141414"/><path d="M14.6 28.5h2.8l.8 5.2h-4.4z" fill="#141414"/>'
+  + '</svg>';
 
 const $ = (s) => document.querySelector(s);
 const raster = $('#raster');
@@ -97,11 +104,14 @@ function baueRaster() {
     const b = el('button', { class: `tuer f-${format || 'n'} farbe-${FARBEN[(n * 5 + i) % FARBEN.length]} ist-${z}`, 'data-n': n, type: 'button' });
     b.setAttribute('aria-label', `Türchen ${n}` + (z === 'zu' ? ', noch geschlossen' : z === 'erworben' ? ', gelöst' : ''));
     if (z === 'zu' || z === 'klemmt') b.setAttribute('aria-disabled', 'true');
-    b.append(
-      el('span', { class: 'tuer-foto' }),
-      el('span', { class: 'tuer-nr' }, String(n)),
-      el('span', { class: 'tuer-schild' }, z === 'zu' ? `ab ${n}.12.` : z === 'klemmt' ? 'im Aufbau' : z === 'erworben' ? 'erworben' : tageBis(n) === 0 ? 'heute neu' : 'offen'),
-    );
+    b.append(el('span', { class: 'tuer-foto' }), el('span', { class: 'tuer-nr' }, String(n)));
+    const schild = z === 'zu' ? `ab ${n}.12.` : z === 'klemmt' ? null : z === 'erworben' ? 'erworben' : tageBis(n) === 0 ? 'heute neu' : 'offen';
+    if (schild) b.append(el('span', { class: 'tuer-schild' }, schild));
+    if (z === 'zu' || z === 'klemmt') {
+      const schloss = el('span', { class: 'schloss', 'aria-hidden': 'true' });
+      schloss.innerHTML = SCHLOSS_SVG;
+      b.append(schloss);
+    }
     if (z === 'erworben') b.append(el('span', { class: 'punkt', 'aria-hidden': 'true' }));
     if (tageBis(n) === 0) b.classList.add('ist-heute');
     b.addEventListener('click', () => klickTuer(n));

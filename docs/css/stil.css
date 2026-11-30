@@ -347,3 +347,19 @@ video { width: 100%; border: var(--rand); background: #000; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Schloss an der Kreuzung des Geschenkbands (geschlossene Türchen) */
+.schloss {
+  position: absolute; z-index: 2; pointer-events: none;
+  left: calc(62% + 5.5px); top: calc(34% + 5.5px);
+  width: 26px; height: 33px;
+  transform: translate(-50%, -38%) rotate(-9deg);
+  filter: drop-shadow(2px 2px 0 rgba(20, 20, 20, .35));
+}
+.f-g .schloss { width: 38px; height: 48px; }
+@media (min-width: 640px) { .schloss { width: 30px; height: 38px; } .f-g .schloss { width: 42px; height: 53px; } }
+.schloss svg { display: block; }
+/* Kleine Kacheln: Band + Schloss höher, damit die Zahl frei bleibt */
+.f-n.ist-zu::after, .f-n.ist-klemmt::after { top: 20%; }
+.f-n .schloss { top: calc(20% + 5.5px); width: 21px; height: 27px; }
+@media (min-width: 640px) { .f-n .schloss { width: 25px; height: 32px; } }
