@@ -1,5 +1,5 @@
-import { unb64, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=fbc71ed7';
-import { baueMedien, baueAntwort, el } from './aufgaben.js?v=fbc71ed7';
+import { unb64, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=2b9e422a';
+import { baueMedien, baueAntwort, el } from './aufgaben.js?v=2b9e422a';
 
 // ------------------------------------------------------------ Saalplan
 // Bewusst gemischte Reihenfolge; g = Format (b = breit, h = hoch, g = groß)
