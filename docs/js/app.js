@@ -157,7 +157,7 @@ function klickTuer(n) {
 const FALSCH = [
   'Knapp daneben ist auch daneben. Nochmal?',
   'Hmm, das Kunstwerk schweigt. Versuch’s nochmal!',
-  'Nicht ganz. Die Kuratorin schüttelt sanft den Kopf.',
+  'Die Kuratorin schüttelt sanft den Kopf …',
   'Leider nein – aber Kunst braucht Zeit.',
   'Das war’s noch nicht. Ein zweiter Blick lohnt sich!',
 ];
@@ -228,7 +228,7 @@ async function oeffneTuer(n) {
       } else {
         meldung.className = 'meldung falsch wackeln';
         const satz = FALSCH[Math.floor(Math.random() * FALSCH.length)];
-        meldung.textContent = r.gesamt > 1 && r.richtig > 0 ? `${r.richtig} von ${r.gesamt} stimmen schon. ${satz}` : satz;
+        meldung.textContent = r.gesamt > 1 && r.richtig > 0 ? `${r.richtig} von ${r.gesamt} richtig. ${satz}` : satz;
       }
     },
   });
