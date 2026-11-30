@@ -76,6 +76,12 @@ button, input, select { font: inherit; color: inherit; }
 .katalog { margin: 0; font: 400 12px/1.45 var(--mono); text-transform: uppercase; letter-spacing: .06em; }
 .zaehler { margin: 0; font: 800 26px/1 var(--display); white-space: nowrap; }
 .zaehler span { font: 700 11px/1 var(--mono); text-transform: uppercase; letter-spacing: .1em; vertical-align: middle; }
+.intro {
+  margin: 18px 0 4px; max-width: 46em; padding: 14px 16px;
+  font-size: 16px; line-height: 1.5; text-wrap: pretty;
+  background: var(--papier-hell); border: var(--rand); box-shadow: 4px 4px 0 var(--tinte);
+}
+@media (min-width: 640px) { .intro { font-size: 17px; padding: 16px 20px; } }
 
 /* ---------------------------------------------------------------- Raster */
 main { max-width: 1180px; margin: 0 auto; padding: 8px var(--gutter) 24px; }
