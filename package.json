@@ -1,0 +1,16 @@
+{
+  "name": "kunst-und-kurioses",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Digitaler Adventskalender – statisch, für GitHub Pages",
+  "type": "module",
+  "scripts": {
+    "bauen": "node build/bauen.mjs",
+    "neu-bauen": "node build/bauen.mjs --neu",
+    "vorschau": "node build/vorschau.mjs"
+  },
+  "dependencies": {
+    "sharp": "0.34.5"
+  },
+  "engines": { "node": ">=20" }
+}

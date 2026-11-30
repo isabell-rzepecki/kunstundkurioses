@@ -1,0 +1,55 @@
+{
+  "_anleitung": "Mehrere Bilder mit je eigener Antwort. \"felder\" = was pro Bild gefragt wird. Je Feld mehrere Schreibweisen möglich. Bilder in private/medien/tuer-NN/.",
+  "titel": "TODO: Titel",
+  "aufgabe": "TODO: Aufgabentext",
+  "medien": [],
+  "antwort": {
+    "typ": "bilder",
+    "felder": [
+      "Album",
+      "Band"
+    ],
+    "bilder": [
+      {
+        "datei": "TODO-cover-1.jpg",
+        "antworten": {
+          "Album": [
+            "TODO: Album 1"
+          ],
+          "Band": [
+            "TODO: Band 1"
+          ]
+        }
+      },
+      {
+        "datei": "TODO-cover-2.jpg",
+        "antworten": {
+          "Album": [
+            "TODO: Album 2"
+          ],
+          "Band": [
+            "TODO: Band 2"
+          ]
+        }
+      },
+      {
+        "datei": "TODO-cover-3.jpg",
+        "antworten": {
+          "Album": [
+            "TODO: Album 3"
+          ],
+          "Band": [
+            "TODO: Band 3"
+          ]
+        }
+      }
+    ]
+  },
+  "loesung": {
+    "text": "TODO: Auflösungstext (erscheint nach der richtigen Antwort)",
+    "link": {
+      "url": "",
+      "text": "Zum Nachlesen"
+    }
+  }
+}

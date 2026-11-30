@@ -1,0 +1,25 @@
+{
+  "_anleitung": "Schätzfrage: Zahlenbereiche zur Auswahl. \"richtig\" = exakt einer der Bereiche.",
+  "titel": "TODO: Titel",
+  "aufgabe": "TODO: Schätzfrage",
+  "medien": [],
+  "antwort": {
+    "typ": "schaetzung",
+    "frage": "Was schätzt du?",
+    "einheit": "",
+    "bereiche": [
+      "TODO: unter 100",
+      "TODO: 100 – 499",
+      "TODO: 500 – 999",
+      "TODO: 1.000 oder mehr"
+    ],
+    "richtig": "TODO: 100 – 499"
+  },
+  "loesung": {
+    "text": "TODO: Auflösungstext (erscheint nach der richtigen Antwort)",
+    "link": {
+      "url": "",
+      "text": "Zum Nachlesen"
+    }
+  }
+}

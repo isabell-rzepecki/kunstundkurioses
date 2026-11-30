@@ -1,0 +1,25 @@
+{
+  "_anleitung": "Multiple Choice. \"richtig\" muss exakt einer der Optionen entsprechen. \"mischen\": true mischt die Reihenfolge.",
+  "titel": "TODO: Titel",
+  "aufgabe": "TODO: Aufgabentext",
+  "medien": [],
+  "antwort": {
+    "typ": "auswahl",
+    "frage": "",
+    "optionen": [
+      "TODO: Option A",
+      "TODO: Option B",
+      "TODO: Option C",
+      "TODO: Option D"
+    ],
+    "richtig": "TODO: Option B",
+    "mischen": false
+  },
+  "loesung": {
+    "text": "TODO: Auflösungstext (erscheint nach der richtigen Antwort)",
+    "link": {
+      "url": "",
+      "text": "Zum Nachlesen"
+    }
+  }
+}

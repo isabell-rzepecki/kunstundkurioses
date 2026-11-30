@@ -1,0 +1,25 @@
+# ===== NIE HOCHLADEN: Klartext-Inhalte, Lösungen, Original-Fotos =====
+private/
+adventskalender-inhalte*.md
+*.inhalte.md
+
+# Originalfotos, die versehentlich außerhalb von private/ liegen
+*.jpg
+*.jpeg
+*.JPG
+*.JPEG
+*.png
+*.PNG
+*.heic
+*.HEIC
+*.webp
+*.mp3
+*.m4a
+*.wav
+*.mp4
+*.mov
+
+# Technik
+node_modules/
+.DS_Store
+Thumbs.db

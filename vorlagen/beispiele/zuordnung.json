@@ -1,0 +1,37 @@
+{
+  "_anleitung": "Zuordnung. Jede Zeile in \"links\" bekommt ihr richtiges Gegenstück. Optional \"audio\" oder \"bild\" (Datei in private/medien/tuer-NN/). \"koeder\" = Optionen, die zu nichts passen.",
+  "titel": "TODO: Titel",
+  "aufgabe": "TODO: Aufgabentext",
+  "medien": [],
+  "antwort": {
+    "typ": "zuordnung",
+    "anleitung": "Ordne jedem Schnipsel das passende Genre zu.",
+    "links": [
+      {
+        "text": "Schnipsel 1",
+        "audio": "TODO-schnipsel-1.mp3",
+        "richtig": "TODO: Genre 1"
+      },
+      {
+        "text": "Schnipsel 2",
+        "audio": "TODO-schnipsel-2.mp3",
+        "richtig": "TODO: Genre 2"
+      },
+      {
+        "text": "Schnipsel 3",
+        "audio": "TODO-schnipsel-3.mp3",
+        "richtig": "TODO: Genre 3"
+      }
+    ],
+    "koeder": [
+      "TODO: Köder-Genre"
+    ]
+  },
+  "loesung": {
+    "text": "TODO: Auflösungstext (erscheint nach der richtigen Antwort)",
+    "link": {
+      "url": "",
+      "text": "Zum Nachlesen"
+    }
+  }
+}

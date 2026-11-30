@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#efe9dc">
+  <title>Kunst &amp; Kurioses</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23e4322b'/%3E%3Ctext x='32' y='46' font-size='40' font-family='Arial Black,Arial' font-weight='900' text-anchor='middle' fill='%23efe9dc'%3E%26%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/stil.css">
+</head>
+<body>
+  <div class="laufband" aria-hidden="true"><div class="laufband-inhalt">
+    <span>24 Exponate</span><span>✺</span><span>Eintritt frei</span><span>✺</span><span>Bitte berühren</span><span>✺</span><span>Täglich ein neues Werk</span><span>✺</span><span>Dezember-Ausstellung</span><span>✺</span>
+    <span>24 Exponate</span><span>✺</span><span>Eintritt frei</span><span>✺</span><span>Bitte berühren</span><span>✺</span><span>Täglich ein neues Werk</span><span>✺</span><span>Dezember-Ausstellung</span><span>✺</span>
+  </div></div>
+
+  <header class="kopf">
+    <p class="widmung" id="widmung" hidden></p>
+    <h1 class="titel">
+      <span class="titel-zeile">Kunst</span>
+      <span class="titel-und" aria-hidden="true">&amp;</span><span class="sr">und</span>
+      <span class="titel-zeile">Kurioses</span>
+    </h1>
+    <div class="kopf-info">
+      <p class="katalog">Ein Adventskalender in 24&nbsp;Exponaten<br><span id="jahrzeile">Dezember</span></p>
+      <p class="zaehler"><b id="geloest">0</b>/24 <span>erworben</span></p>
+    </div>
+  </header>
+
+  <main>
+    <div class="raster" id="raster" aria-label="Türchen"></div>
+  </main>
+
+  <footer class="fuss">
+    <p>Saalplan: Die Exponate hängen bewusst durcheinander. Jedes öffnet sich an seinem Tag.<br>
+    Ein roter Punkt heißt in Galerien: <span class="punkt-mini"></span> erworben.</p>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <dialog class="fenster" id="fenster" aria-labelledby="fenster-titel">
+    <div class="fenster-leiste">
+      <span class="fenster-name" id="fenster-name">exponat_01.exe</span>
+      <span class="fenster-knoepfe" aria-hidden="true"><i>_</i><i>□</i></span>
+      <button class="fenster-zu" id="fenster-zu" aria-label="Schließen">×</button>
+    </div>
+    <div class="fenster-inhalt" id="fenster-inhalt"></div>
+  </dialog>
+
+  <dialog class="leuchtkasten" id="leuchtkasten" aria-label="Foto groß">
+    <button class="leuchtkasten-zu" aria-label="Schließen">×</button>
+    <img id="leuchtkasten-bild" alt="">
+  </dialog>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

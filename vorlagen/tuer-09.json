@@ -1,0 +1,35 @@
+{
+  "_anleitung": "Beispiel für Audio/Video: \"audio\"/\"video\" = eigene Datei in private/medien/tuer-NN/ (MP3/MP4), \"youtube\" = Video-ID aus der YouTube-URL (…watch?v=DIESE_ID). Lösung kann auch ein \"youtube\" oder \"audio\" enthalten.",
+  "titel": "TODO: Titel",
+  "aufgabe": "TODO: Aufgabentext",
+  "medien": [
+    {
+      "typ": "audio",
+      "datei": "TODO-hoerprobe.mp3",
+      "unterschrift": ""
+    },
+    {
+      "typ": "youtube",
+      "id": "TODO-youtube-id",
+      "start": 0,
+      "unterschrift": ""
+    }
+  ],
+  "antwort": {
+    "typ": "auswahl",
+    "optionen": [
+      "TODO: A",
+      "TODO: B",
+      "TODO: C"
+    ],
+    "richtig": "TODO: B"
+  },
+  "loesung": {
+    "text": "TODO: Auflösungstext (erscheint nach der richtigen Antwort)",
+    "link": {
+      "url": "",
+      "text": "Zum Nachlesen"
+    },
+    "youtube": ""
+  }
+}

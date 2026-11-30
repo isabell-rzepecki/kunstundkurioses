@@ -1,0 +1,235 @@
+// Wiederverwendbare Bausteine: Medien (Bild, Audio, Video, YouTube, Zoom, Hinweise)
+// und Antwort-Typen (Freitext, Auswahl, Schätzung, Zuordnung, Memory, Bilder, Finalcode).
+import { antwortString } from './kern.js';
+
+export function el(tag, attrs = {}, ...kinder) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v === undefined || v === null || v === false) continue;
+    e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const k of kinder) if (k !== null && k !== undefined) e.append(k);
+  return e;
+}
+
+// ------------------------------------------------------------------ Medien
+export function baueMedien(medien, zeigeGross) {
+  const box = el('div', { class: 'medien' });
+  for (const m of medien) {
+    const fig = el('figure', { class: `medium medium-${m.typ}` });
+    if (m.typ === 'bild') {
+      const img = el('img', { src: m.src, alt: m.unterschrift || 'Bild zur Aufgabe', loading: 'lazy' });
+      img.addEventListener('click', () => zeigeGross(m.src));
+      fig.append(img);
+    } else if (m.typ === 'audio') {
+      fig.append(el('audio', { controls: true, src: m.src, preload: 'metadata' }));
+    } else if (m.typ === 'video') {
+      fig.append(el('video', { controls: true, src: m.src, playsinline: true, preload: 'metadata' }));
+    } else if (m.typ === 'youtube') {
+      fig.append(youtube(m.id, m.start));
+    } else if (m.typ === 'zoom') {
+      fig.append(zoom(m.stufen, zeigeGross));
+    } else if (m.typ === 'hinweise') {
+      fig.append(hinweise(m.liste));
+    }
+    if (m.unterschrift) fig.append(el('figcaption', {}, m.unterschrift));
+    box.append(fig);
+  }
+  return box;
+}
+
+function youtube(id, start = 0) {
+  const huelle = el('div', { class: 'yt' });
+  const knopf = el('button', { class: 'yt-start', type: 'button' }, el('span', { class: 'yt-play', 'aria-hidden': 'true' }, '▶'), el('span', {}, 'Video abspielen'), el('small', {}, 'lädt von YouTube'));
+  knopf.addEventListener('click', () => {
+    const src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?autoplay=1&rel=0&playsinline=1${start ? `&start=${Number(start)}` : ''}`;
+    huelle.replaceChildren(el('iframe', { src, title: 'Video', allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', allowfullscreen: true, referrerpolicy: 'strict-origin-when-cross-origin' }));
+  });
+  huelle.append(knopf);
+  return huelle;
+}
+
+function zoom(stufen, zeigeGross) {
+  let i = 0;
+  const box = el('div', { class: 'zoom' });
+  const img = el('img', { src: stufen[0], alt: 'Ausschnitt' });
+  const zaehler = el('span', { class: 'zoom-zaehler' });
+  const knopf = el('button', { class: 'knopf knopf-klein', type: 'button' });
+  const auf = () => {
+    img.src = stufen[i];
+    zaehler.textContent = `Stufe ${i + 1}/${stufen.length}`;
+    knopf.textContent = i < stufen.length - 1 ? 'Weiter rauszoomen' : 'Ganzes Bild';
+    knopf.disabled = i >= stufen.length - 1;
+    img.classList.remove('rein'); void img.offsetWidth; img.classList.add('rein');
+  };
+  knopf.addEventListener('click', () => { if (i < stufen.length - 1) { i++; auf(); } });
+  img.addEventListener('click', () => zeigeGross(stufen[i]));
+  box.append(el('div', { class: 'zoom-rahmen' }, img, zaehler), knopf);
+  auf();
+  return box;
+}
+
+function hinweise(liste) {
+  let i = 1;
+  const box = el('div', { class: 'hinweise' });
+  const ol = el('ol');
+  const knopf = el('button', { class: 'knopf knopf-klein', type: 'button' });
+  const auf = () => {
+    ol.replaceChildren(...liste.slice(0, i).map((h, j) => el('li', { class: j === i - 1 ? 'neu' : '' }, h)));
+    knopf.textContent = `Nächster Hinweis (${Math.min(i + 1, liste.length)}/${liste.length})`;
+    knopf.hidden = i >= liste.length;
+  };
+  knopf.addEventListener('click', () => { i++; auf(); });
+  box.append(ol, knopf);
+  auf();
+  return box;
+}
+
+// ------------------------------------------------------------------ Antworten
+export function baueAntwort(def, { teilPruefen, absenden, zeigeGross }) {
+  const form = el('form', { class: `antwort antwort-${def.typ}`, autocomplete: 'off' });
+  if (def.frage) form.append(el('p', { class: 'antwort-frage' }, def.frage));
+  const knopf = el('button', { class: 'knopf knopf-haupt', type: 'submit' }, def.typ === 'finalcode' ? 'Code einlösen' : 'Prüfen');
+  let sammeln = () => [];
+  let hinweisLeer = 'Bitte gib zuerst eine Antwort ein.';
+  const hinweis = el('p', { class: 'antwort-hinweis', role: 'status' });
+
+  switch (def.typ) {
+    case 'freitext':
+    case 'finalcode': {
+      const input = el('input', {
+        type: 'text', class: def.typ === 'finalcode' ? 'eingabe eingabe-code' : 'eingabe', 'aria-label': def.frage || 'Antwort',
+        autocapitalize: def.typ === 'finalcode' ? 'characters' : 'off', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'done',
+        placeholder: def.typ === 'finalcode' ? '· · · · · ·' : 'Deine Antwort',
+      });
+      if (def.hinweis) form.append(el('p', { class: 'antwort-klein' }, def.hinweis));
+      form.append(input);
+      sammeln = () => (input.value.trim() ? [antwortString.text(input.value)] : null);
+      break;
+    }
+    case 'auswahl':
+    case 'schaetzung': {
+      let gewaehlt = null;
+      const liste = el('div', { class: `optionen ${def.typ === 'schaetzung' ? 'optionen-skala' : ''}`, role: 'radiogroup' });
+      def.optionen.forEach((o, i) => {
+        const b = el('button', { type: 'button', class: 'option', role: 'radio', 'aria-checked': 'false' },
+          el('span', { class: 'option-buchstabe' }, def.typ === 'schaetzung' ? '≈' : String.fromCharCode(65 + i)), el('span', {}, o));
+        b.addEventListener('click', () => {
+          gewaehlt = o;
+          liste.querySelectorAll('.option').forEach((x) => x.setAttribute('aria-checked', String(x === b)));
+        });
+        liste.append(b);
+      });
+      if (def.einheit) form.append(el('p', { class: 'antwort-klein' }, `Angabe in ${def.einheit}`));
+      form.append(liste);
+      hinweisLeer = 'Bitte wähle zuerst eine Antwort aus.';
+      sammeln = () => (gewaehlt == null ? null : [antwortString.wahl(gewaehlt)]);
+      break;
+    }
+    case 'zuordnung': {
+      if (def.anleitung) form.append(el('p', { class: 'antwort-klein' }, def.anleitung));
+      const selects = [];
+      const liste = el('ol', { class: 'zuordnung' });
+      def.links.forEach((l, i) => {
+        const sel = el('select', { 'aria-label': `Zuordnung für ${l.text || `Nr. ${i + 1}`}` },
+          el('option', { value: '' }, '– bitte wählen –'), ...def.rechts.map((r) => el('option', { value: r }, r)));
+        sel.addEventListener('change', () => li.classList.toggle('gesetzt', !!sel.value));
+        selects.push(sel);
+        const li = el('li', { class: 'zuordnung-zeile' });
+        const links = el('div', { class: 'zuordnung-links' }, el('span', { class: 'zuordnung-nr' }, String(i + 1)));
+        if (l.bild) {
+          const img = el('img', { src: l.bild, alt: l.text || '' });
+          img.addEventListener('click', () => zeigeGross(l.bild));
+          links.append(img);
+        }
+        if (l.text) links.append(el('span', { class: 'zuordnung-text' }, l.text));
+        li.append(links);
+        if (l.audio) li.append(el('audio', { controls: true, src: l.audio, preload: 'metadata' }));
+        li.append(el('label', { class: 'zuordnung-wahl' }, el('span', {}, '→'), sel));
+        liste.append(li);
+      });
+      form.append(liste);
+      hinweisLeer = 'Bitte ordne zuerst alles zu.';
+      sammeln = () => (selects.some((s) => !s.value) ? null : selects.map((s) => antwortString.wahl(s.value)));
+      break;
+    }
+    case 'bilder': {
+      const felder = [];
+      const liste = el('div', { class: 'bilderliste' });
+      def.bilder.forEach((b, i) => {
+        const img = el('img', { src: b.src, alt: `Bild ${i + 1}`, loading: 'lazy' });
+        img.addEventListener('click', () => zeigeGross(b.src));
+        const karte = el('div', { class: 'bildkarte' }, el('span', { class: 'bildkarte-nr' }, `Nr. ${i + 1}`), img);
+        if (b.unterschrift) karte.append(el('p', { class: 'antwort-klein' }, b.unterschrift));
+        for (const f of def.felder) {
+          const input = el('input', { type: 'text', class: 'eingabe', placeholder: f, 'aria-label': `${f} zu Bild ${i + 1}`, autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false' });
+          felder.push(input);
+          karte.append(el('label', { class: 'feld' }, el('span', {}, f), input));
+        }
+        liste.append(karte);
+      });
+      form.append(liste);
+      hinweisLeer = 'Bitte fülle mindestens ein Feld aus.';
+      sammeln = () => (felder.every((f) => !f.value.trim()) ? null : felder.map((f) => antwortString.text(f.value)));
+      break;
+    }
+    case 'memory': {
+      knopf.hidden = true;
+      const antworten = def.bildReihenfolge.map(() => null);
+      const brett = el('div', { class: 'memory' });
+      const status = el('p', { class: 'antwort-klein' }, `0 von ${antworten.length} Paaren gefunden`);
+      let offen = [];
+      let gesperrt = false;
+      for (const k of def.karten) {
+        const vorne = k.art === 'bild' ? el('img', { src: k.src, alt: '' }) : el('span', {}, k.text);
+        const karte = el('button', { type: 'button', class: `karte karte-${k.art}`, 'aria-label': 'Verdeckte Karte' },
+          el('span', { class: 'karte-innen' }, el('span', { class: 'karte-rueck' }, '&'), el('span', { class: 'karte-vorne' }, vorne)));
+        karte.dataset.id = k.id; karte.dataset.art = k.art;
+        karte.addEventListener('click', async () => {
+          if (gesperrt || karte.classList.contains('auf') || karte.classList.contains('gefunden')) return;
+          karte.classList.add('auf');
+          karte.setAttribute('aria-label', k.art === 'text' ? k.text : 'Bildkarte');
+          offen.push(karte);
+          if (offen.length < 2) return;
+          gesperrt = true;
+          const [a, b] = offen;
+          let treffer = false;
+          if (a.dataset.art !== b.dataset.art) {
+            const bild = a.dataset.art === 'bild' ? a : b;
+            const text = bild === a ? b : a;
+            const i = def.bildReihenfolge.indexOf(bild.dataset.id);
+            const s = antwortString.paar(text.dataset.id);
+            if (await teilPruefen(i, s)) { antworten[i] = s; treffer = true; }
+          }
+          if (treffer) {
+            a.classList.add('gefunden'); b.classList.add('gefunden');
+            const anzahl = antworten.filter(Boolean).length;
+            status.textContent = `${anzahl} von ${antworten.length} Paaren gefunden`;
+            if (anzahl === antworten.length) absenden(antworten);
+          } else {
+            await new Promise((r) => setTimeout(r, 900));
+            a.classList.remove('auf'); b.classList.remove('auf');
+            a.setAttribute('aria-label', 'Verdeckte Karte'); b.setAttribute('aria-label', 'Verdeckte Karte');
+          }
+          offen = []; gesperrt = false;
+        });
+        brett.append(karte);
+      }
+      form.append(el('p', { class: 'antwort-klein' }, 'Finde die Paare: immer ein Bild und der passende Begriff.'), brett, status);
+      break;
+    }
+  }
+
+  form.append(knopf, hinweis);
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const a = sammeln();
+    if (!a) { hinweis.textContent = hinweisLeer; return; }
+    hinweis.textContent = '';
+    absenden(a);
+  });
+  return {
+    el: form,
+    sperren(an) { form.querySelectorAll('button, input, select').forEach((x) => { x.disabled = an; }); form.classList.toggle('gesperrt', an); },
+  };
+}

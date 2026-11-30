@@ -1,0 +1,32 @@
+{
+  "_anleitung": "\"Wer bin ich?\" – Hinweise werden nacheinander aufgedeckt.",
+  "titel": "Wer bin ich?",
+  "aufgabe": "TODO: Einleitung",
+  "medien": [
+    {
+      "typ": "hinweise",
+      "liste": [
+        "TODO: Hinweis 1",
+        "TODO: Hinweis 2",
+        "TODO: Hinweis 3",
+        "TODO: Hinweis 4",
+        "TODO: Hinweis 5"
+      ]
+    }
+  ],
+  "antwort": {
+    "typ": "freitext",
+    "frage": "Wer bin ich?",
+    "richtig": [
+      "TODO: Name",
+      "TODO: Nachname allein"
+    ]
+  },
+  "loesung": {
+    "text": "TODO: Auflösungstext (erscheint nach der richtigen Antwort)",
+    "link": {
+      "url": "",
+      "text": "Zum Nachlesen"
+    }
+  }
+}

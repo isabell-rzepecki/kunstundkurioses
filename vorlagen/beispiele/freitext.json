@@ -1,0 +1,21 @@
+{
+  "_anleitung": "Freitext. \"richtig\": alle Schreibweisen, die gelten sollen. Groß/klein, Leerzeichen, Satzzeichen, Umlaute/ß sind egal. Mayla-Foto: private/mayla/mayla-NN.jpg",
+  "titel": "TODO: Titel des Exponats",
+  "aufgabe": "TODO: Aufgabentext",
+  "medien": [],
+  "antwort": {
+    "typ": "freitext",
+    "frage": "Deine Antwort:",
+    "richtig": [
+      "TODO: Lösung",
+      "TODO: andere Schreibweise"
+    ]
+  },
+  "loesung": {
+    "text": "TODO: Auflösungstext (erscheint nach der richtigen Antwort)",
+    "link": {
+      "url": "",
+      "text": "Zum Nachlesen"
+    }
+  }
+}

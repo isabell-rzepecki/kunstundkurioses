@@ -1,0 +1,145 @@
+# Anleitung – Kunst & Kurioses
+
+> **Die goldene Regel:** Alles mit Lösungen, Klartexten und Original-Fotos liegt **nur** im Ordner `private/` auf deinem Rechner. Dieser Ordner wird **nie** hochgeladen (dafür sorgt die `.gitignore`). Lade also **keine Fotos, MP3s oder die `adventskalender-inhalte.md` direkt über die GitHub-Webseite hoch** – sie wären sonst für alle sichtbar.
+
+---
+
+## A. Einmalig einrichten (ca. 15 Minuten)
+
+1. **Node.js installieren:** <https://nodejs.org> → Version „LTS“ herunterladen und installieren.
+2. **GitHub Desktop installieren:** <https://desktop.github.com> → mit deinem GitHub-Konto anmelden.
+3. **Repo auf den Rechner holen:** In GitHub Desktop *File → Clone repository* → `kunstundkurioses` wählen → Speicherort merken (z. B. `Dokumente/kunstundkurioses`).
+4. **Terminal im Ordner öffnen:** In GitHub Desktop *Repository → Open in Terminal* (Mac) bzw. *Open in Command Prompt* (Windows).
+5. Einmal eintippen und mit Enter bestätigen:
+   ```bash
+   npm install
+   ```
+   (installiert das Werkzeug zum Verkleinern der Bilder)
+6. Dann:
+   ```bash
+   npm run bauen
+   ```
+   Beim ersten Mal wird der Ordner `private/` mit allen Vorlagen angelegt. Alle Türchen stehen noch auf „unvollständig“ – das ist richtig so.
+7. Lege deine `adventskalender-inhalte.md` in den Ordner `private/` (dort ist sie sicher).
+
+## B. GitHub Pages einschalten (einmalig)
+
+1. Auf github.com im Repo: **Settings → Pages**.
+2. Bei *Source*: **Deploy from a branch**.
+3. Bei *Branch*: den Branch mit dem Kalender wählen (z. B. `main`) und als Ordner **`/docs`** → **Save**.
+4. Nach 1–2 Minuten steht oben die Adresse, z. B. `https://isabell-rzepecki.github.io/kunstundkurioses/`. Das ist der Link für die beschenkte Person.
+
+---
+
+## C. Ein Türchen ergänzen – jedes Mal diese 5 Schritte
+
+### 1. Text, Frage und Lösung eintragen
+Öffne `private/tuer-NN.json` (z. B. `tuer-07.json`) mit einem Texteditor (TextEdit/Editor oder besser [VS Code](https://code.visualstudio.com)).
+Ersetze alles, wo **`TODO`** steht. Solange irgendwo noch `TODO` steht, bleibt das Türchen geschlossen.
+
+- Mehrere richtige Schreibweisen einfach als Liste: `"richtig": ["Erika Muster", "Muster"]`
+- Groß-/Kleinschreibung, Leerzeichen, Satzzeichen, Umlaute/ß sind egal (`Muenchen` = `München`). Ein *anders geschriebenes Wort* (z. B. „Mayer“ statt „Meyer“) ist aber eine andere Antwort – lieber eine Variante mehr eintragen.
+- Kein Link? Feld `"url"` einfach leer lassen: `"url": ""`.
+- Anderer Aufgabentyp gewünscht? Passende Vorlage aus `private/beispiele/` kopieren (siehe Abschnitt E).
+
+### 2. Fotos & Dateien ablegen
+
+| Was | Wohin | Dateiname |
+|---|---|---|
+| Mayla-Foto hinter Tür 7 | `private/mayla/` | `mayla-07.jpg` (oder `.png`/`.webp`) |
+| Bilder/Audios **in der Aufgabe** von Tür 7 (z. B. nachgestellte Cover, Hörschnipsel) | `private/medien/tuer-07/` | frei wählbar, muss **genau** so in der JSON stehen |
+| Geschenk-Bild für Tür 24 (optional) | `private/medien/tuer-24/` | frei wählbar, in `loesung.geschenk.bild` eintragen |
+
+- Immer zweistellig: `mayla-01.jpg`, … `mayla-24.jpg`.
+- Fotos in Originalgröße reinlegen – das Skript verkleinert/komprimiert sie automatisch und entfernt Metadaten (z. B. GPS).
+- Dateinamen dürfen ruhig verräterisch sein („bandname-album.jpg“) – sie landen nie online.
+- Audio am besten als **MP3** (dann werden Songtitel-Infos automatisch entfernt). iPhone-Fotos im HEIC-Format vorher als JPG exportieren.
+
+### 3. Bauen
+Im Terminal (wie in A.4 geöffnet):
+```bash
+npm run bauen
+```
+Du siehst eine Liste aller 24 Türchen:
+
+- `✔ neu verschlüsselt` / `✔ unverändert` → fertig und online, sobald hochgeladen
+- `✘ unvollständig – nicht online` → darunter steht, was noch fehlt
+- `◐ unvollständig – alte Version bleibt online` → du arbeitest gerade an einem schon veröffentlichten Türchen; online bleibt die alte Fassung, bis es wieder vollständig ist
+- Ganz unten die **Leck-Prüfung**. Steht dort etwas in Rot: **nicht hochladen** und erst beheben.
+
+### 4. Lokal testen (empfohlen)
+```bash
+npm run vorschau
+```
+Dann im Browser öffnen:
+- `http://localhost:8080/?datum=2026-12-24` → tut so, als wäre der 24.12.; alle fertigen Türchen sind klickbar
+- `http://localhost:8080/?reset&datum=2026-12-24` → setzt deinen lokalen Test-Fortschritt zurück
+
+Der Testmodus funktioniert **nur** auf deinem Rechner, nie auf der echten Seite. Beenden mit `Strg + C`.
+
+### 5. Hochladen
+In GitHub Desktop:
+1. Links siehst du die geänderten Dateien. Es dürfen **nur** Dateien unter `docs/` sein (z. B. `docs/data/tuer-07.json`, `…aufgabe.bin`, `…loesung.bin`, `docs/data/index.json`). Taucht etwas aus `private/` oder ein Foto auf → **Stopp**, nicht hochladen.
+2. Unten bei *Summary* z. B. „Tür 7 ergänzt“ eintippen → **Commit to main**.
+3. Oben **Push origin**.
+4. Nach 1–2 Minuten ist das Türchen online.
+
+**Bereits gelöste Türchen bleiben gelöst**, auch wenn du andere Türchen ergänzt. Änderst du nachträglich die *Lösung* eines schon gelösten Türchens, muss die Person dort ggf. die Antwort noch einmal eingeben (die Seite sagt ihr das freundlich).
+
+---
+
+## D. So funktioniert der Schutz (kurz)
+
+- Die richtige Antwort **ist** der Schlüssel. Mayla-Foto, Auflösungstext und Link werden damit verschlüsselt (PBKDF2 + AES-GCM). Ohne richtige Antwort kann niemand sie öffnen – auch nicht mit Blick in den Quelltext.
+- Die Aufgaben selbst sind nur verschleiert (damit man sie nicht vorab im Repo lesen kann); sie sind ja ohnehin keine Lösung.
+- Bei Multiple Choice, Zuordnung, Memory und Schätzfragen kann man natürlich alle Möglichkeiten durchprobieren – das geht aber auch auf der Seite selbst, ist also kein Leck.
+- Tür 24: Das Geschenk ist mit dem Finalcode verschlüsselt. Tipp: Ein Code mit mindestens 6 Zeichen (Buchstaben + Zahlen) ist praktisch nicht zu erraten.
+- Datumssperre läuft im Browser (Zeitzone Berlin) – wer die Systemuhr verstellt, kann früher klicken. Wie besprochen ok.
+
+---
+
+## E. Aufgabentypen (Vorlagen in `private/beispiele/`)
+
+| Vorlage | Typ | Gut für |
+|---|---|---|
+| `freitext.json` | Freitext | „Wer hat’s gemalt?“ |
+| `auswahl.json` | Multiple Choice | 3–4 Antwortmöglichkeiten |
+| `schaetzung.json` | Schätzfrage | Zahlenbereiche zur Auswahl |
+| `zuordnung.json` | Zuordnung mit Audio | Hörschnipsel ↔ Genre, inkl. Köder |
+| `zuordnung_werke.json` | Zuordnung mit Bildern | Werk ↔ Stil, inkl. Köder |
+| `memory.json` | Memory | Bildkarte ↔ Textkarte |
+| `bilder.json` | Mehrere Bilder | z. B. Tür 3: je Album + Band |
+| `zoom.json` | Zoom-Stufen | Bild Stück für Stück aufdecken |
+| `hinweise.json` | Hinweise nacheinander | „Wer bin ich?“ |
+| `medien.json` | Audio/Video/YouTube | eigene MP3/MP4 oder YouTube-ID |
+| `finalcode.json` | Finalcode | nur Tür 24 |
+
+Kombinieren geht: Unter `"medien"` kannst du bei **jedem** Typ Bilder, Audio, Video, YouTube, Zoom oder Hinweise einbauen. Ein YouTube-Video (oder Audio) kann auch erst in der Auflösung erscheinen: `"loesung": { …, "youtube": "VIDEO_ID" }`.
+
+**YouTube-ID finden:** In `https://www.youtube.com/watch?v=dQw4w9WgXcQ` ist die ID `dQw4w9WgXcQ`.
+
+**Felder, die überall gehen:**
+```json
+{
+  "titel": "Überschrift des Exponats",
+  "untertitel": "optional",
+  "aufgabe": "Aufgabentext. Zeilenumbruch mit \n",
+  "medien": [ { "typ": "bild", "datei": "foto.jpg", "unterschrift": "optional" } ],
+  "antwort": { "typ": "…" },
+  "loesung": { "text": "Auflösung", "link": { "url": "https://…", "text": "Zum Nachlesen" } }
+}
+```
+Felder, die mit `_` beginnen (z. B. `_anleitung`), sind nur Notizen für dich.
+
+---
+
+## F. Wenn etwas hakt
+
+| Meldung | Lösung |
+|---|---|
+| `JSON-Fehler …` | Meist ein fehlendes Komma oder Anführungszeichen. Tipp: Inhalt auf <https://jsonlint.com> prüfen (nur ohne Lösungen einfügen!) oder VS Code zeigt Fehler rot an. |
+| `Datei fehlt: private/medien/…` | Dateiname in der JSON und im Ordner exakt gleich schreiben (inkl. `.jpg`/`.jpeg`). |
+| `Mayla-Foto fehlt` | `private/mayla/mayla-NN.jpg` anlegen (zweistellig!). |
+| `„sharp“ … nicht installiert` | Einmal `npm install` ausführen. |
+| Türchen ist online nicht klickbar | Ist heute schon sein Tag? Wurde nach dem Bauen hochgeladen (Push)? 1–2 Minuten warten, Seite neu laden. |
+| Alles neu verschlüsseln | `npm run neu-bauen` (nur nötig, wenn etwas komisch ist; gelöste Türchen bleiben trotzdem gelöst). |

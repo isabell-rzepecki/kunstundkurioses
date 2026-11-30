@@ -1,0 +1,34 @@
+{
+  "_anleitung": "Memory: Bildkarte ↔ Textkarte. Bilder in private/medien/tuer-NN/.",
+  "titel": "TODO: Titel",
+  "aufgabe": "TODO: Aufgabentext",
+  "medien": [],
+  "antwort": {
+    "typ": "memory",
+    "paare": [
+      {
+        "bild": "TODO-memory-1.jpg",
+        "text": "TODO: Begriff 1"
+      },
+      {
+        "bild": "TODO-memory-2.jpg",
+        "text": "TODO: Begriff 2"
+      },
+      {
+        "bild": "TODO-memory-3.jpg",
+        "text": "TODO: Begriff 3"
+      },
+      {
+        "bild": "TODO-memory-4.jpg",
+        "text": "TODO: Begriff 4"
+      }
+    ]
+  },
+  "loesung": {
+    "text": "TODO: Auflösungstext (erscheint nach der richtigen Antwort)",
+    "link": {
+      "url": "",
+      "text": "Zum Nachlesen"
+    }
+  }
+}

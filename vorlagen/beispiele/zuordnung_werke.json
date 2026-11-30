@@ -1,0 +1,37 @@
+{
+  "_anleitung": "Zuordnung mit Bildern (Werk ↔ Stil). Bilder in private/medien/tuer-NN/. \"koeder\" passt zu nichts.",
+  "titel": "TODO: Titel",
+  "aufgabe": "TODO: Aufgabentext",
+  "medien": [],
+  "antwort": {
+    "typ": "zuordnung",
+    "anleitung": "Welcher Stil gehört zu welchem Werk?",
+    "links": [
+      {
+        "text": "Werk A",
+        "bild": "TODO-werk-a.jpg",
+        "richtig": "TODO: Stil 1"
+      },
+      {
+        "text": "Werk B",
+        "bild": "TODO-werk-b.jpg",
+        "richtig": "TODO: Stil 2"
+      },
+      {
+        "text": "Werk C",
+        "bild": "TODO-werk-c.jpg",
+        "richtig": "TODO: Stil 3"
+      }
+    ],
+    "koeder": [
+      "TODO: Köder-Stil"
+    ]
+  },
+  "loesung": {
+    "text": "TODO: Auflösungstext (erscheint nach der richtigen Antwort)",
+    "link": {
+      "url": "",
+      "text": "Zum Nachlesen"
+    }
+  }
+}

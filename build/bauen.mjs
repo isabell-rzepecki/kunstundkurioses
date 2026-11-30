@@ -1,0 +1,438 @@
+#!/usr/bin/env node
+// Build-Skript für „Kunst & Kurioses“.
+// Liest Klartext-Inhalte aus private/ (nie im Repo!), verschlüsselt sie und
+// schreibt nur verschlüsselte Dateien nach docs/data/ (das liefert GitHub Pages aus).
+//
+// Aufruf:  npm run bauen            (normal)
+//          npm run bauen -- --neu   (alle Türchen neu verschlüsseln, ignoriert Cache)
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import {
+  normalisiere, antwortString, b64, zufall, aesSchluessel, schluesselAusAntwort,
+  verschluesseln, entschluesseln, text2bytes, bytes2text, xorAlle,
+} from '../docs/js/kern.js';
+
+const BUILD_VERSION = '1';
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const PRIV = path.join(ROOT, 'private');
+const VORL = path.join(ROOT, 'vorlagen');
+const OUT = path.join(ROOT, 'docs', 'data');
+const CACHE_DATEI = path.join(PRIV, '.build-cache.json');
+const NEU = process.argv.includes('--neu');
+
+const ITER_TEXT = 150000;   // Freitext: teuer, damit Raten per Skript mühsam ist
+const ITER_CODE = 300000;   // Finalcode
+const ITER_WAHL = 2000;     // Auswahl/Zuordnung/Memory: Antwortraum ist ohnehin klein
+
+const nn = (n) => String(n).padStart(2, '0');
+const farbe = (c, s) => (process.stdout.isTTY ? `\x1b[${c}m${s}\x1b[0m` : s);
+const gruen = (s) => farbe(32, s), rot = (s) => farbe(31, s), gelb = (s) => farbe(33, s), grau = (s) => farbe(90, s);
+
+// ---------------------------------------------------------------- Einrichten
+function einrichten() {
+  let neu = false;
+  for (const d of ['', 'mayla', 'medien']) fs.mkdirSync(path.join(PRIV, d), { recursive: true });
+  for (let n = 1; n <= 24; n++) {
+    fs.mkdirSync(path.join(PRIV, 'medien', `tuer-${nn(n)}`), { recursive: true });
+    const ziel = path.join(PRIV, `tuer-${nn(n)}.json`);
+    if (!fs.existsSync(ziel)) {
+      fs.copyFileSync(path.join(VORL, `tuer-${nn(n)}.json`), ziel);
+      neu = true;
+    }
+  }
+  const einst = path.join(PRIV, 'einstellungen.json');
+  if (!fs.existsSync(einst)) { fs.copyFileSync(path.join(VORL, 'einstellungen.json'), einst); neu = true; }
+  const bsp = path.join(PRIV, 'beispiele');
+  if (!fs.existsSync(bsp)) {
+    fs.mkdirSync(bsp);
+    for (const f of fs.readdirSync(path.join(VORL, 'beispiele'))) fs.copyFileSync(path.join(VORL, 'beispiele', f), path.join(bsp, f));
+  }
+  return neu;
+}
+
+// ---------------------------------------------------------------- Prüfen
+function todoStellen(obj, pfad = '') {
+  const out = [];
+  if (typeof obj === 'string') {
+    if (/TODO/.test(obj)) out.push(pfad || '(Text)');
+  } else if (Array.isArray(obj)) {
+    obj.forEach((v, i) => out.push(...todoStellen(v, `${pfad}[${i}]`)));
+  } else if (obj && typeof obj === 'object') {
+    for (const [k, v] of Object.entries(obj)) {
+      if (k.startsWith('_')) continue; // Kommentarfelder
+      if (k === 'unterschrift' || k === 'frage' || k === 'einheit' || k === 'hinweis' || k === 'anleitung') {
+        if (typeof v === 'string' && /TODO/.test(v)) out.push(`${pfad}.${k}`);
+        continue; // optionale Felder dürfen leer sein
+      }
+      if (k === 'link') {
+        if (v && typeof v === 'object' && v.url && /TODO/.test(v.url + (v.text || ''))) out.push(`${pfad}.link`);
+        continue; // Link optional
+      }
+      out.push(...todoStellen(v, pfad ? `${pfad}.${k}` : k));
+    }
+  }
+  return out;
+}
+
+function maylaDatei(n) {
+  const dir = path.join(PRIV, 'mayla');
+  if (!fs.existsSync(dir)) return null;
+  const f = fs.readdirSync(dir).find((x) => new RegExp(`^mayla-${nn(n)}\\.(jpe?g|png|webp)$`, 'i').test(x));
+  return f ? path.join(dir, f) : null;
+}
+
+function medienPfad(n, datei) {
+  return path.join(PRIV, 'medien', `tuer-${nn(n)}`, datei);
+}
+
+/** Alle Dateien sammeln, die eine Tür referenziert (für Existenzprüfung & Hash). */
+function referenzierteDateien(n, t) {
+  const liste = [];
+  for (const m of t.medien || []) if (m.datei) liste.push(m.datei);
+  const a = t.antwort || {};
+  if (a.typ === 'zuordnung') for (const l of a.links || []) { if (l.audio) liste.push(l.audio); if (l.bild) liste.push(l.bild); }
+  if (a.typ === 'memory') for (const p of a.paare || []) if (p.bild) liste.push(p.bild);
+  if (a.typ === 'bilder') for (const b of a.bilder || []) if (b.datei) liste.push(b.datei);
+  if (t.loesung?.geschenk?.bild) liste.push(t.loesung.geschenk.bild);
+  if (t.loesung?.audio) liste.push(t.loesung.audio);
+  return liste.filter((d) => typeof d === 'string' && !/TODO/.test(d)).map((d) => medienPfad(n, d));
+}
+
+function pruefe(n, t) {
+  const fehler = [];
+  const todos = todoStellen(t);
+  if (todos.length) fehler.push(`noch offen: ${todos.slice(0, 4).join(', ')}${todos.length > 4 ? ` (+${todos.length - 4})` : ''}`);
+  for (const k of ['titel', 'aufgabe']) if (!String(t[k] ?? '').trim()) fehler.push(`${k} ist leer`);
+  if (n !== 24 && !String(t.loesung?.text ?? '').trim()) fehler.push('loesung.text ist leer');
+  const a = t.antwort || {};
+  const typen = ['freitext', 'auswahl', 'schaetzung', 'zuordnung', 'memory', 'bilder', 'finalcode'];
+  if (!typen.includes(a.typ)) fehler.push(`antwort.typ muss einer von ${typen.join('/')} sein`);
+  const liste = (x) => (Array.isArray(x) ? x : x ? [x] : []);
+  if (['freitext', 'finalcode'].includes(a.typ) && !liste(a.richtig).length) fehler.push('antwort.richtig fehlt');
+  if (a.typ === 'auswahl' && !(a.optionen || []).includes(a.richtig)) fehler.push('antwort.richtig muss genau einer der Optionen entsprechen');
+  if (a.typ === 'schaetzung' && !(a.bereiche || []).includes(a.richtig)) fehler.push('antwort.richtig muss genau einem der Bereiche entsprechen');
+  if (a.typ === 'zuordnung' && !(a.links || []).length) fehler.push('antwort.links fehlt');
+  if (a.typ === 'memory' && (a.paare || []).length < 2) fehler.push('Memory braucht mindestens 2 Paare');
+  if (a.typ === 'bilder') {
+    for (const [i, b] of (a.bilder || []).entries())
+      for (const f of a.felder || []) if (!liste(b.antworten?.[f]).length) fehler.push(`bilder[${i}]: Antwort für „${f}“ fehlt`);
+  }
+  if (n === 24 && a.typ !== 'finalcode') fehler.push('Tür 24 muss den Typ „finalcode“ haben');
+  if (n === 24 && !t.loesung?.geschenk) fehler.push('loesung.geschenk fehlt');
+  if (n !== 24 && !maylaDatei(n)) fehler.push(`Mayla-Foto fehlt (private/mayla/mayla-${nn(n)}.jpg)`);
+  for (const f of referenzierteDateien(n, t)) if (!fs.existsSync(f)) fehler.push(`Datei fehlt: ${path.relative(ROOT, f)}`);
+  return fehler;
+}
+
+// ---------------------------------------------------------------- Medien
+let sharp = null;
+async function ladeSharp() {
+  try { sharp = (await import('sharp')).default; } catch {
+    console.error(rot('\n„sharp“ (Bildverkleinerung) ist nicht installiert. Bitte einmal  npm install  ausführen.\n'));
+    process.exit(1);
+  }
+}
+
+async function bildDataUrl(datei, maxKante, qualitaet = 80) {
+  // .rotate() dreht nach EXIF; sharp entfernt dabei alle Metadaten (GPS, Kamera, Dateiname …)
+  const buf = await sharp(datei).rotate()
+    .resize({ width: maxKante, height: maxKante, fit: 'inside', withoutEnlargement: true })
+    .webp({ quality: qualitaet }).toBuffer();
+  return 'data:image/webp;base64,' + buf.toString('base64');
+}
+
+async function zoomStufen(datei, fokus = [0.5, 0.5], stufen = [8, 4, 2, 1]) {
+  const img = sharp(datei).rotate();
+  const { data, info } = await img.toBuffer({ resolveWithObject: true });
+  const W = info.width, H = info.height;
+  const out = [];
+  for (const f of stufen) {
+    const w = Math.max(16, Math.round(W / f)), h = Math.max(16, Math.round(H / f));
+    const left = Math.min(W - w, Math.max(0, Math.round(fokus[0] * W - w / 2)));
+    const top = Math.min(H - h, Math.max(0, Math.round(fokus[1] * H - h / 2)));
+    const buf = await sharp(data).extract({ left, top, width: w, height: h })
+      .resize({ width: 1200, height: 1200, fit: 'inside' }).webp({ quality: 80 }).toBuffer();
+    out.push('data:image/webp;base64,' + buf.toString('base64'));
+  }
+  return out;
+}
+
+/** ID3-Tags (Titel, Interpret …) aus MP3 entfernen, damit sie nichts verraten. */
+function mp3OhneTags(buf) {
+  let start = 0, ende = buf.length;
+  while (buf.length - start > 10 && buf.toString('latin1', start, start + 3) === 'ID3') {
+    const size = ((buf[start + 6] & 0x7f) << 21) | ((buf[start + 7] & 0x7f) << 14) | ((buf[start + 8] & 0x7f) << 7) | (buf[start + 9] & 0x7f);
+    const footer = buf[start + 5] & 0x10 ? 10 : 0;
+    start += 10 + size + footer;
+  }
+  if (ende - start > 128 && buf.toString('latin1', ende - 128, ende - 125) === 'TAG') ende -= 128;
+  return buf.subarray(start, ende);
+}
+
+const MIME = { mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', ogg: 'audio/ogg', wav: 'audio/wav', mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime' };
+const warnungen = [];
+function dateiDataUrl(n, datei) {
+  const ext = path.extname(datei).slice(1).toLowerCase();
+  let buf = fs.readFileSync(datei);
+  if (ext === 'mp3') buf = mp3OhneTags(buf);
+  else if (['m4a', 'aac', 'ogg', 'wav', 'mp4', 'mov', 'webm'].includes(ext))
+    warnungen.push(`Tür ${n}: ${path.basename(datei)} – Metadaten (z. B. Songtitel) können nur bei MP3 automatisch entfernt werden. Am besten MP3 verwenden.`);
+  if (buf.length > 3 * 1024 * 1024) warnungen.push(`Tür ${n}: ${path.basename(datei)} ist ${(buf.length / 1048576).toFixed(1)} MB groß – kürzer/kleiner wäre handyfreundlicher.`);
+  return `data:${MIME[ext] || 'application/octet-stream'};base64,` + buf.toString('base64');
+}
+
+// ---------------------------------------------------------------- Mischen
+function mische(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = zufall(4).reduce((x, y) => x * 256 + y, 0) % (i + 1);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+const kurzId = () => Array.from(zufall(4), (b) => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
+
+// ---------------------------------------------------------------- Eine Tür bauen
+async function baueTuer(n, t) {
+  const a = t.antwort;
+  const liste = (x) => (Array.isArray(x) ? x : [x]);
+  const teile = []; // { varianten: [antwortString...], iter }
+  let oeffentlich;
+  const M = (d) => medienPfad(n, d);
+
+  switch (a.typ) {
+    case 'freitext':
+      oeffentlich = { typ: 'freitext', frage: a.frage || '' };
+      teile.push({ varianten: liste(a.richtig).map(antwortString.text), iter: ITER_TEXT });
+      break;
+    case 'finalcode':
+      oeffentlich = { typ: 'finalcode', frage: a.frage || '', hinweis: a.hinweis || '' };
+      teile.push({ varianten: liste(a.richtig).map(antwortString.text), iter: ITER_CODE });
+      break;
+    case 'auswahl':
+      oeffentlich = { typ: 'auswahl', frage: a.frage || '', optionen: a.mischen ? mische(a.optionen) : a.optionen };
+      teile.push({ varianten: [antwortString.wahl(a.richtig)], iter: ITER_WAHL });
+      break;
+    case 'schaetzung':
+      oeffentlich = { typ: 'schaetzung', frage: a.frage || '', einheit: a.einheit || '', optionen: a.bereiche };
+      teile.push({ varianten: [antwortString.wahl(a.richtig)], iter: ITER_WAHL });
+      break;
+    case 'zuordnung': {
+      const rechts = mische([...new Set([...a.links.map((l) => l.richtig), ...(a.koeder || [])])]);
+      const links = [];
+      for (const l of a.links) {
+        links.push({
+          text: l.text || '',
+          audio: l.audio ? dateiDataUrl(n, M(l.audio)) : undefined,
+          bild: l.bild ? await bildDataUrl(M(l.bild), 900) : undefined,
+        });
+        teile.push({ varianten: [antwortString.wahl(l.richtig)], iter: ITER_WAHL });
+      }
+      oeffentlich = { typ: 'zuordnung', frage: a.frage || '', anleitung: a.anleitung || '', links, rechts };
+      break;
+    }
+    case 'memory': {
+      const paare = a.paare.map((p) => ({ ...p, bildId: kurzId(), textId: kurzId() }));
+      const bilder = mische(paare);
+      for (const p of bilder) teile.push({ varianten: [antwortString.paar(p.textId)], iter: ITER_WAHL });
+      const karten = [];
+      for (const p of bilder) karten.push({ id: p.bildId, art: 'bild', src: await bildDataUrl(M(p.bild), 500) });
+      for (const p of paare) karten.push({ id: p.textId, art: 'text', text: p.text });
+      // bildReihenfolge = Reihenfolge der Teile (Teil i gehört zu Bildkarte i)
+      oeffentlich = { typ: 'memory', frage: a.frage || '', bildReihenfolge: bilder.map((p) => p.bildId), karten: mische(karten) };
+      break;
+    }
+    case 'bilder': {
+      const bilder = [];
+      for (const b of a.bilder) {
+        bilder.push({ src: await bildDataUrl(M(b.datei), 1200), unterschrift: b.unterschrift || '' });
+        for (const f of a.felder) teile.push({ varianten: liste(b.antworten[f]).map(antwortString.text), iter: ITER_TEXT });
+      }
+      oeffentlich = { typ: 'bilder', frage: a.frage || '', felder: a.felder, bilder };
+      break;
+    }
+  }
+
+  // Medien der Aufgabe
+  const medien = [];
+  for (const m of t.medien || []) {
+    if (m.typ === 'bild') medien.push({ typ: 'bild', src: await bildDataUrl(M(m.datei), 1400), unterschrift: m.unterschrift || '' });
+    else if (m.typ === 'audio') medien.push({ typ: 'audio', src: dateiDataUrl(n, M(m.datei)), unterschrift: m.unterschrift || '' });
+    else if (m.typ === 'video') medien.push({ typ: 'video', src: dateiDataUrl(n, M(m.datei)), unterschrift: m.unterschrift || '' });
+    else if (m.typ === 'youtube') medien.push({ typ: 'youtube', id: m.id, start: m.start || 0, unterschrift: m.unterschrift || '' });
+    else if (m.typ === 'zoom') medien.push({ typ: 'zoom', stufen: await zoomStufen(M(m.datei), m.fokus, m.stufen), unterschrift: m.unterschrift || '' });
+    else if (m.typ === 'hinweise') medien.push({ typ: 'hinweise', liste: m.liste, unterschrift: m.unterschrift || '' });
+    else warnungen.push(`Tür ${n}: unbekannter Medientyp „${m.typ}“ wird ignoriert`);
+  }
+
+  const aufgabe = { titel: t.titel, untertitel: t.untertitel || '', text: t.aufgabe, medien, antwort: oeffentlich };
+
+  // Lösung
+  const l = t.loesung || {};
+  const loesung = {
+    text: l.text || '',
+    link: l.link?.url ? { url: l.link.url, text: l.link.text || 'Zum Nachlesen' } : null,
+    youtube: l.youtube || null,
+    audio: l.audio ? dateiDataUrl(n, M(l.audio)) : null,
+    foto: maylaDatei(n) ? await bildDataUrl(maylaDatei(n), 2000, 85) : null,
+    geschenk: l.geschenk ? {
+      titel: l.geschenk.titel || '', text: l.geschenk.text || '',
+      bild: l.geschenk.bild ? await bildDataUrl(M(l.geschenk.bild), 1600, 85) : null,
+    } : null,
+  };
+
+  // Verschlüsseln
+  const aufgabeRoh = zufall(32);
+  const aufgabeBlob = await verschluesseln(await aesSchluessel(aufgabeRoh), text2bytes(JSON.stringify(aufgabe)));
+  const teilSchluessel = teile.map(() => zufall(32));
+  const inhaltSchluessel = await aesSchluessel(xorAlle(teilSchluessel));
+  const loesungBlob = await verschluesseln(inhaltSchluessel, text2bytes(JSON.stringify(loesung)));
+  const meta = { tag: n, v: BUILD_VERSION, aufgabe: b64(aufgabeRoh), teile: [] };
+  for (const [i, teil] of teile.entries()) {
+    const salz = zufall(16);
+    const huellen = [];
+    for (const v of [...new Set(teil.varianten)]) {
+      const k = await schluesselAusAntwort(v, salz, teil.iter);
+      huellen.push(b64(await verschluesseln(k, teilSchluessel[i])));
+    }
+    meta.teile.push({ salz: b64(salz), iter: teil.iter, huellen: mische(huellen) });
+  }
+
+  // Selbsttest: richtige Antwort (erste Variante je Teil) muss entschlüsseln
+  const pruefTeile = [];
+  for (const [i, teil] of teile.entries()) {
+    const k = await schluesselAusAntwort(teil.varianten[0], Uint8Array.from(Buffer.from(meta.teile[i].salz, 'base64')), teil.iter);
+    let ok = null;
+    for (const h of meta.teile[i].huellen) { try { ok = await entschluesseln(k, Buffer.from(h, 'base64')); break; } catch {} }
+    if (!ok) throw new Error(`Selbsttest Tür ${n} fehlgeschlagen`);
+    pruefTeile.push(ok);
+  }
+  const test = JSON.parse(bytes2text(await entschluesseln(await aesSchluessel(xorAlle(pruefTeile)), loesungBlob)));
+  if (test.text !== loesung.text) throw new Error(`Selbsttest Tür ${n} fehlgeschlagen`);
+
+  fs.writeFileSync(path.join(OUT, `tuer-${nn(n)}.json`), JSON.stringify(meta));
+  fs.writeFileSync(path.join(OUT, `tuer-${nn(n)}.aufgabe.bin`), aufgabeBlob);
+  fs.writeFileSync(path.join(OUT, `tuer-${nn(n)}.loesung.bin`), loesungBlob);
+  return { aufgabe };
+}
+
+// ---------------------------------------------------------------- Leck-Prüfung
+function geheimnisse(n, t) {
+  // Nur Dinge, die NICHT absichtlich in der Aufgabe stehen (Auswahl-Optionen stehen dort ja zwangsläufig).
+  const g = [];
+  const a = t.antwort || {};
+  const liste = (x) => (Array.isArray(x) ? x : x ? [x] : []);
+  if (['freitext', 'finalcode'].includes(a.typ)) g.push(...liste(a.richtig));
+  if (a.typ === 'bilder') for (const b of a.bilder || []) for (const f of a.felder || []) g.push(...liste(b.antworten?.[f]));
+  const l = t.loesung || {};
+  if (l.text) g.push(l.text.slice(0, 40));
+  if (l.link?.url) g.push(l.link.url);
+  if (l.geschenk?.text) g.push(l.geschenk.text.slice(0, 40));
+  if (l.geschenk?.titel) g.push(l.geschenk.titel);
+  return g.filter((s) => typeof s === 'string' && !/TODO/.test(s) && normalisiere(s).length >= 4);
+}
+
+function alleDateien(dir, ausnahmen) {
+  const out = [];
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name);
+    if (ausnahmen.some((x) => p === path.join(ROOT, x))) continue;
+    if (e.isDirectory()) out.push(...alleDateien(p, ausnahmen)); else out.push(p);
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- Hauptprogramm
+async function main() {
+  console.log(farbe(1, '\n  KUNST & KURIOSES – Build\n'));
+  if (einrichten()) console.log(gelb('  private/ wurde (ergänzt und) mit Vorlagen befüllt. Bitte dort die Inhalte eintragen.\n'));
+  await ladeSharp();
+  fs.mkdirSync(OUT, { recursive: true });
+
+  const einst = JSON.parse(fs.readFileSync(path.join(PRIV, 'einstellungen.json'), 'utf8'));
+  const cache = fs.existsSync(CACHE_DATEI) ? JSON.parse(fs.readFileSync(CACHE_DATEI, 'utf8')) : {};
+  const zeilen = [];
+  const alleGeheimnisse = [];
+  const aufgabenTexte = {};
+
+  for (let n = 1; n <= 24; n++) {
+    const datei = path.join(PRIV, `tuer-${nn(n)}.json`);
+    const roh = fs.readFileSync(datei, 'utf8');
+    let t;
+    try { t = JSON.parse(roh); } catch (e) {
+      zeilen.push([n, 'fehler', [`JSON-Fehler: ${e.message} (Komma vergessen? Anführungszeichen?)`]]);
+      continue;
+    }
+    alleGeheimnisse.push(...geheimnisse(n, t).map((s) => [n, s]));
+    const fehler = pruefe(n, t);
+    const veroeffentlicht = fs.existsSync(path.join(OUT, `tuer-${nn(n)}.json`));
+    if (fehler.length) {
+      zeilen.push([n, veroeffentlicht ? 'alt' : 'offen', fehler]);
+      continue;
+    }
+    const h = createHash('sha256').update(BUILD_VERSION).update(roh);
+    for (const f of [...referenzierteDateien(n, t), maylaDatei(n)].filter(Boolean)) h.update(f).update(fs.readFileSync(f));
+    const hash = h.digest('hex').slice(0, 12);
+    if (!NEU && cache[n] === hash && veroeffentlicht) { zeilen.push([n, 'gleich', []]); continue; }
+    try {
+      const { aufgabe } = await baueTuer(n, t);
+      aufgabenTexte[n] = JSON.stringify(aufgabe);
+      cache[n] = hash;
+      zeilen.push([n, 'neu', []]);
+    } catch (e) {
+      zeilen.push([n, 'fehler', [e.message]]);
+    }
+  }
+  fs.writeFileSync(CACHE_DATEI, JSON.stringify(cache, null, 2));
+
+  // Index: welche Türen sind veröffentlicht (+ Versionskennung gegen Browser-Cache)
+  const tueren = {};
+  for (let n = 1; n <= 24; n++) {
+    const f = path.join(OUT, `tuer-${nn(n)}.json`);
+    if (fs.existsSync(f)) tueren[n] = createHash('sha256').update(fs.readFileSync(f)).digest('hex').slice(0, 8);
+  }
+  const index = { jahr: einst.jahr || 2026, widmung: einst.widmung || '', tueren };
+  fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify(index, null, 2));
+
+  // Bericht
+  const sym = { neu: gruen('✔ neu verschlüsselt'), gleich: gruen('✔ unverändert'), alt: gelb('◐ unvollständig – alte Version bleibt online'), offen: rot('✘ unvollständig – nicht online'), fehler: rot('✘ FEHLER') };
+  console.log('  Tür  Status');
+  console.log('  ───  ─────────────────────────────────────────');
+  for (const [n, s, fehler] of zeilen) {
+    console.log(`  ${String(n).padStart(3)}  ${sym[s]}`);
+    for (const f of fehler) console.log(grau(`         · ${f}`));
+  }
+  const fertig = zeilen.filter(([, s]) => s === 'neu' || s === 'gleich').length;
+  console.log(`\n  ${fertig} von 24 Türchen vollständig. Online sind: ${Object.keys(tueren).join(', ') || '–'}`);
+  for (const w of warnungen) console.log(gelb(`  ⚠ ${w}`));
+
+  // Leck-Prüfung: alles, was hochgeladen werden könnte, nach Lösungen durchsuchen
+  const dateien = alleDateien(ROOT, ['.git', 'private', 'node_modules']);
+  const funde = [];
+  const muster = alleGeheimnisse.map(([n, s]) => [n, s, s.toLowerCase(), normalisiere(s)]);
+  for (const f of dateien) {
+    const inhalt = fs.readFileSync(f).toString('latin1').toLowerCase();
+    const inhaltUtf = fs.readFileSync(f, 'utf8').toLowerCase();
+    for (const [n, s, klein] of muster) if (klein.length >= 4 && (inhalt.includes(klein) || inhaltUtf.includes(klein))) funde.push(`${path.relative(ROOT, f)} enthält Lösung/Text von Tür ${n}: „${s}“`);
+    if (/\.(jpe?g|png|heic|gif|webp|mp3|m4a|wav|mp4|mov)$/i.test(f)) funde.push(`Unverschlüsselte Mediendatei außerhalb von private/: ${path.relative(ROOT, f)}`);
+    if (/adventskalender-inhalte/i.test(path.basename(f))) funde.push(`Klartext-Datei außerhalb von private/: ${path.relative(ROOT, f)}`);
+  }
+  // Steht die Lösung versehentlich im Aufgabentext?
+  for (const [n, s, , norm] of muster) {
+    const auf = aufgabenTexte[n];
+    if (auf && normalisiere(auf).includes(norm) && norm.length >= 5) funde.push(`Tür ${n}: Die Lösung „${s}“ steht (fast) wörtlich in der Aufgabe – Absicht?`);
+  }
+  if (funde.length) {
+    console.log(rot('\n  ✘ LECK-PRÜFUNG: Bitte NICHT hochladen, bevor das behoben ist:'));
+    for (const f of [...new Set(funde)]) console.log(rot(`    · ${f}`));
+    process.exitCode = 2;
+  } else {
+    console.log(gruen('\n  ✔ Leck-Prüfung: keine Lösungen, Klartexte oder Original-Fotos in den hochladbaren Dateien gefunden.'));
+  }
+  console.log('');
+}
+
+main().catch((e) => { console.error(rot(e.stack || e)); process.exit(1); });

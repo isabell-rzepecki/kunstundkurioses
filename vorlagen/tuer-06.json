@@ -1,0 +1,35 @@
+{
+  "_anleitung": "Zoom-Stufen: Bild wird in Stufen aufgedeckt. \"fokus\" = [x, y] von 0 bis 1 (0.5/0.5 = Mitte), \"stufen\" = Vergrößerung je Stufe (8 = ganz nah, 1 = ganzes Bild).",
+  "titel": "TODO: Titel",
+  "aufgabe": "TODO: Aufgabentext",
+  "medien": [
+    {
+      "typ": "zoom",
+      "datei": "TODO-zoombild.jpg",
+      "fokus": [
+        0.5,
+        0.5
+      ],
+      "stufen": [
+        8,
+        4,
+        2,
+        1
+      ]
+    }
+  ],
+  "antwort": {
+    "typ": "freitext",
+    "frage": "Was ist das?",
+    "richtig": [
+      "TODO: Lösung"
+    ]
+  },
+  "loesung": {
+    "text": "TODO: Auflösungstext (erscheint nach der richtigen Antwort)",
+    "link": {
+      "url": "",
+      "text": "Zum Nachlesen"
+    }
+  }
+}

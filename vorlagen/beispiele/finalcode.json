@@ -1,0 +1,22 @@
+{
+  "_anleitung": "Tür 24: Finalcode. Der Code ist der Schlüssel für das Geschenk. Geschenk-Bild (optional) in private/medien/tuer-24/. Mayla-Foto hier optional.",
+  "titel": "Die Schlussvernissage",
+  "aufgabe": "TODO: Text zu Tür 24 (z. B. „Hinter jedem Mayla-Foto war ein Zeichen versteckt …“)",
+  "medien": [],
+  "antwort": {
+    "typ": "finalcode",
+    "frage": "Finalcode:",
+    "hinweis": "",
+    "richtig": [
+      "TODO: FINALCODE"
+    ]
+  },
+  "loesung": {
+    "text": "",
+    "geschenk": {
+      "titel": "TODO: Überschrift Geschenk",
+      "text": "TODO: Geschenk-Botschaft",
+      "bild": ""
+    }
+  }
+}
