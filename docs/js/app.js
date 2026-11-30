@@ -1,5 +1,5 @@
-import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=cf1e9d4e';
-import { baueMedien, baueAntwort, el } from './aufgaben.js?v=cf1e9d4e';
+import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=3a05b887';
+import { baueMedien, baueAntwort, el } from './aufgaben.js?v=3a05b887';
 
 // ------------------------------------------------------------ Saalplan
 // Bewusst gemischte Reihenfolge; g = Format (b = breit, h = hoch, g = groß)
@@ -336,7 +336,7 @@ function zeigeSicherung() {
   } else {
     const link = sicherungsLink();
     inhalt.append(
-      absaetze('aufgabe-text', `Hier ist dein persönlicher Link mit ${anzahl === 1 ? 'deinem gelösten Türchen' : `deinen ${anzahl} gelösten Türchen`}.\n\nÖffne ihn auf einem anderen Gerät, um dort weiterzuspielen – oder bewahre ihn auf, falls dein Browser den Fortschritt mal vergisst. Am einfachsten schickst du ihn dir selbst, z. B. per Nachricht oder Mail.\n\nAchtung: Der Link enthält deine Lösungen. Also lieber nicht weitergeben!`),
+      absaetze('aufgabe-text', `Hier ist dein persönlicher Link mit ${anzahl === 1 ? 'deinem gelösten Türchen' : `deinen ${anzahl} gelösten Türchen`}.\n\nÖffne ihn auf einem anderen Gerät, um dort weiterzuspielen – oder bewahre ihn auf, falls dein Browser den Fortschritt mal vergisst. Am einfachsten schickst du ihn dir selbst, z. B. per Nachricht oder Mail.`),
     );
     const feld = el('input', { class: 'eingabe sicherung-link', type: 'text', readonly: true, value: link, 'aria-label': 'Sicherungslink' });
     feld.addEventListener('focus', () => feld.select());
