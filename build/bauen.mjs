@@ -15,7 +15,7 @@ import {
   verschluesseln, entschluesseln, text2bytes, bytes2text, xorAlle,
 } from '../docs/js/kern.js';
 
-const BUILD_VERSION = '1';
+const BUILD_VERSION = '2';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PRIV = path.join(ROOT, 'private');
 const VORL = path.join(ROOT, 'vorlagen');
