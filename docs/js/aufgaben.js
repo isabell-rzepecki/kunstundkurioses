@@ -1,6 +1,6 @@
 // Wiederverwendbare Bausteine: Medien (Bild, Audio, Video, YouTube, Zoom, Hinweise)
 // und Antwort-Typen (Freitext, Auswahl, Schätzung, Zuordnung, Memory, Bilder, Finalcode).
-import { antwortString } from './kern.js?v=760165d3';
+import { antwortString } from './kern.js?v=62e10732';
 
 export function el(tag, attrs = {}, ...kinder) {
   const e = document.createElement(tag);
@@ -90,7 +90,7 @@ function hinweise(liste) {
 export function baueAntwort(def, { teilPruefen, absenden, zeigeGross }) {
   const form = el('form', { class: `antwort antwort-${def.typ}`, autocomplete: 'off' });
   if (def.frage) form.append(el('p', { class: 'antwort-frage' }, def.frage));
-  const knopf = el('button', { class: 'knopf knopf-haupt', type: 'submit' }, def.typ === 'finalcode' ? 'Code einlösen' : 'Prüfen');
+  const knopf = el('button', { class: 'knopf knopf-haupt', type: 'submit' }, def.typ === 'finalcode' ? 'Code einlösen' : def.typ === 'deutung' ? 'Abschicken & vergleichen' : 'Prüfen');
   let sammeln = () => [];
   let hinweisLeer = 'Bitte gib zuerst eine Antwort ein.';
   const hinweis = el('p', { class: 'antwort-hinweis', role: 'status' });
@@ -174,6 +174,23 @@ export function baueAntwort(def, { teilPruefen, absenden, zeigeGross }) {
       sammeln = () => (felder.every((f) => !f.value.trim()) ? null : felder.map((f) => antwortString.text(f.value)));
       break;
     }
+    case 'deutung': {
+      const felder = [];
+      const liste = el('div', { class: 'deutung' });
+      def.felder.forEach((f, i) => {
+        const ta = el('textarea', { class: 'eingabe', rows: '2', placeholder: 'Dein Titel', 'aria-label': `Dein Titel für ${f.name}` });
+        felder.push(ta);
+        const kopf = el('span', { class: 'deutung-name' }, el('b', {}, `${i + 1}`), ` ${f.name}`);
+        const label = el('label', { class: 'feld deutung-feld' }, kopf);
+        if (f.hinweis) label.append(el('small', {}, f.hinweis));
+        label.append(ta);
+        liste.append(label);
+      });
+      form.append(liste);
+      hinweisLeer = 'Bitte gib allen Feldern einen Titel.';
+      sammeln = () => (felder.some((f) => !f.value.trim()) ? null : felder.map((f) => f.value.trim()));
+      break;
+    }
     case 'memory': {
       knopf.hidden = true;
       const antworten = def.bildReihenfolge.map(() => null);
@@ -231,6 +248,6 @@ export function baueAntwort(def, { teilPruefen, absenden, zeigeGross }) {
   });
   return {
     el: form,
-    sperren(an) { form.querySelectorAll('button, input, select').forEach((x) => { x.disabled = an; }); form.classList.toggle('gesperrt', an); },
+    sperren(an) { form.querySelectorAll('button, input, select, textarea').forEach((x) => { x.disabled = an; }); form.classList.toggle('gesperrt', an); },
   };
 }

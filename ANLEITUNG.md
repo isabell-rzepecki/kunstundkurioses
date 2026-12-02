@@ -113,6 +113,7 @@ In GitHub Desktop:
 | `zoom.json` | Zoom-Stufen | Bild Stück für Stück aufdecken |
 | `hinweise.json` | Hinweise nacheinander | „Wer bin ich?“ |
 | `medien.json` | Audio/Video/YouTube | eigene MP3/MP4 oder YouTube-ID |
+| `deutung.json` | Ohne Richtig/Falsch | eigene Titel/Deutungen, danach Vergleich mit deinen (z. B. Tür 4) |
 | `finalcode.json` | Finalcode | nur Tür 24 |
 
 Kombinieren geht: Unter `"medien"` kannst du bei **jedem** Typ Bilder, Audio, Video, YouTube, Zoom oder Hinweise einbauen. Ein YouTube-Video (oder Audio) kann auch erst in der Auflösung erscheinen: `"loesung": { …, "youtube": "VIDEO_ID" }`. Bilder unter dem Auflösungstext: `"loesung": { …, "bilder": [ { "datei": "bild.jpg", "unterschrift": "" } ] }` – die Bilder liegen in `private/medien/tuer-NN/` und werden mitverschlüsselt.

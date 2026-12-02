@@ -1,5 +1,5 @@
-import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=760165d3';
-import { baueMedien, baueAntwort, el } from './aufgaben.js?v=760165d3';
+import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=62e10732';
+import { baueMedien, baueAntwort, el } from './aufgaben.js?v=62e10732';
 
 // ------------------------------------------------------------ Saalplan
 // Bewusst gemischte Reihenfolge; g = Format (b = breit, h = hoch, g = groß)
@@ -68,6 +68,14 @@ async function ladeAufgabe(n, meta) {
 
 /** Versucht mit Antworten (je Teil ein String) die Lösung zu öffnen. */
 async function versucheLoesung(n, meta, antworten) {
+  if (meta.offen) {
+    // Ohne Richtig/Falsch: jede vollständige Eingabe öffnet die Auflösung.
+    if (!Array.isArray(antworten) || !antworten.length || antworten.some((x) => typeof x !== 'string' || !x.trim())) return { ok: false, richtig: 0, gesamt: 1 };
+    const blob = await holeBin(`data/tuer-${nn(n)}.loesung.bin${ver(n)}`);
+    const loesung = JSON.parse(bytes2text(await entschluesseln(await aesSchluessel(unb64(meta.offen)), blob)));
+    loesungCache.set(n, loesung);
+    return { ok: true, loesung };
+  }
   const schluessel = [];
   let richtig = 0;
   for (const [i, teil] of meta.teile.entries()) {
@@ -197,7 +205,7 @@ async function oeffneTuer(n) {
     if (r.ok) {
       aufgabeBox.classList.add('eingeklappt');
       inhalt.append(loesungsBox);
-      zeigeLoesung(n, r.loesung, loesungsBox, false);
+      zeigeLoesung(n, r.loesung, loesungsBox, false, FORTSCHRITT[n].a);
       return;
     }
     aufgabeBox.append(el('p', { class: 'meldung' }, 'Dieses Exponat wurde inzwischen überarbeitet. Gib deine Antwort bitte noch einmal ein.'));
@@ -221,7 +229,7 @@ async function oeffneTuer(n) {
         meldung.remove();
         aufgabeBox.classList.add('eingeklappt');
         inhalt.append(loesungsBox);
-        zeigeLoesung(n, r.loesung, loesungsBox, true);
+        zeigeLoesung(n, r.loesung, loesungsBox, true, antworten);
         baueRaster();
       } else {
         meldung.className = 'meldung falsch wackeln';
@@ -241,7 +249,7 @@ function absaetze(klasse, text) {
   return box;
 }
 
-function zeigeLoesung(n, l, box, frisch) {
+function zeigeLoesung(n, l, box, frisch, antworten = []) {
   box.textContent = '';
   if (frisch) box.classList.add('frisch');
   if (l.geschenk) {
@@ -263,7 +271,18 @@ function zeigeLoesung(n, l, box, frisch) {
       el('figcaption', {}, `Mayla, Exponat ${nn(n)} · antippen zum Vergrößern`),
     );
     fig.addEventListener('click', () => zeigeGross(l.foto));
-    box.append(el('p', { class: 'richtig-stempel' }, frisch ? 'Richtig!' : 'Erworben'), fig);
+    box.append(el('p', { class: 'richtig-stempel' }, !frisch ? 'Erworben' : l.vergleich ? 'Abgegeben!' : 'Richtig!'), fig);
+  }
+  if (l.vergleich) {
+    const liste = el('div', { class: 'vergleich' });
+    l.vergleich.forEach((v, i) => {
+      liste.append(el('div', { class: 'vergleich-karte' },
+        el('h3', {}, v.name),
+        el('div', { class: 'vergleich-zeile vergleich-du' }, el('span', {}, 'Dein Titel'), el('p', {}, antworten[i] || '–')),
+        el('div', { class: 'vergleich-zeile vergleich-ich' }, el('span', {}, 'Meine Deutung'), el('p', {}, v.meins)),
+      ));
+    });
+    box.append(liste);
   }
   if (l.text) box.append(absaetze('loesung-text', l.text));
   for (const b of l.bilder || []) {

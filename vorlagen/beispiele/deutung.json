@@ -1,0 +1,18 @@
+{
+  "_hinweis": "Ohne Richtig/Falsch: Die Person füllt alle Felder aus, danach werden ihre Antworten deinen gegenübergestellt.",
+  "titel": "TODO Titel",
+  "untertitel": "",
+  "aufgabe": "TODO Aufgabentext",
+  "medien": [
+    { "typ": "youtube", "id": "TODO_VIDEO_ID", "unterschrift": "" }
+  ],
+  "antwort": {
+    "typ": "deutung",
+    "frage": "Dein Titel für jede Sequenz:",
+    "felder": [
+      { "name": "TODO Teil 1", "hinweis": "", "meins": "TODO deine Deutung" },
+      { "name": "TODO Teil 2", "hinweis": "", "meins": "TODO deine Deutung" }
+    ]
+  },
+  "loesung": { "text": "" }
+}

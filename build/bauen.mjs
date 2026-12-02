@@ -111,9 +111,9 @@ function pruefe(n, t) {
   const todos = todoStellen(t);
   if (todos.length) fehler.push(`noch offen: ${todos.slice(0, 4).join(', ')}${todos.length > 4 ? ` (+${todos.length - 4})` : ''}`);
   for (const k of ['titel', 'aufgabe']) if (!String(t[k] ?? '').trim()) fehler.push(`${k} ist leer`);
-  if (n !== 24 && !String(t.loesung?.text ?? '').trim()) fehler.push('loesung.text ist leer');
   const a = t.antwort || {};
-  const typen = ['freitext', 'auswahl', 'schaetzung', 'zuordnung', 'memory', 'bilder', 'finalcode'];
+  if (n !== 24 && a.typ !== 'deutung' && !String(t.loesung?.text ?? '').trim()) fehler.push('loesung.text ist leer');
+  const typen = ['freitext', 'auswahl', 'schaetzung', 'zuordnung', 'memory', 'bilder', 'finalcode', 'deutung'];
   if (!typen.includes(a.typ)) fehler.push(`antwort.typ muss einer von ${typen.join('/')} sein`);
   const liste = (x) => (Array.isArray(x) ? x : x ? [x] : []);
   if (['freitext', 'finalcode'].includes(a.typ) && !liste(a.richtig).length) fehler.push('antwort.richtig fehlt');
@@ -124,6 +124,13 @@ function pruefe(n, t) {
   if (a.typ === 'bilder') {
     for (const [i, b] of (a.bilder || []).entries())
       for (const f of a.felder || []) if (!liste(b.antworten?.[f]).length) fehler.push(`bilder[${i}]: Antwort für „${f}“ fehlt`);
+  }
+  if (a.typ === 'deutung') {
+    if (!(a.felder || []).length) fehler.push('antwort.felder fehlt');
+    for (const [i, f] of (a.felder || []).entries()) {
+      if (!String(f?.name ?? '').trim()) fehler.push(`antwort.felder[${i}].name ist leer`);
+      if (!String(f?.meins ?? '').trim()) fehler.push(`antwort.felder[${i}].meins ist leer`);
+    }
   }
   if (n === 24 && a.typ !== 'finalcode') fehler.push('Tür 24 muss den Typ „finalcode“ haben');
   if (n === 24 && !t.loesung?.geschenk) fehler.push('loesung.geschenk fehlt');
@@ -215,7 +222,12 @@ async function baueTuer(n, t) {
   let oeffentlich;
   const M = (d) => medienPfad(n, d);
 
+  let offen = false; // Typ „deutung“: kein Richtig/Falsch – jede vollständige Eingabe öffnet die Auflösung
   switch (a.typ) {
+    case 'deutung':
+      oeffentlich = { typ: 'deutung', frage: a.frage || '', felder: a.felder.map((f) => ({ name: f.name, hinweis: f.hinweis || '' })) };
+      offen = true;
+      break;
     case 'freitext':
       oeffentlich = { typ: 'freitext', frage: a.frage || '' };
       teile.push({ varianten: liste(a.richtig).map(antwortString.text), iter: ITER_TEXT });
@@ -295,6 +307,7 @@ async function baueTuer(n, t) {
     youtube: l.youtube || null,
     audio: l.audio ? dateiDataUrl(n, M(l.audio)) : null,
     bilder: loesungBilder.length ? loesungBilder : undefined,
+    vergleich: a.typ === 'deutung' ? a.felder.map((f) => ({ name: f.name, meins: f.meins })) : undefined,
     foto: maylaDatei(n) ? await bildDataUrl(maylaDatei(n), 2000, 85) : null,
     geschenk: l.geschenk ? {
       titel: l.geschenk.titel || '', text: l.geschenk.text || '',
@@ -306,9 +319,11 @@ async function baueTuer(n, t) {
   const aufgabeRoh = zufall(32);
   const aufgabeBlob = await verschluesseln(await aesSchluessel(aufgabeRoh), text2bytes(JSON.stringify(aufgabe)));
   const teilSchluessel = teile.map(() => zufall(32));
-  const inhaltSchluessel = await aesSchluessel(xorAlle(teilSchluessel));
+  const inhaltRoh = offen ? zufall(32) : xorAlle(teilSchluessel);
+  const inhaltSchluessel = await aesSchluessel(inhaltRoh);
   const loesungBlob = await verschluesseln(inhaltSchluessel, text2bytes(JSON.stringify(loesung)));
   const meta = { tag: n, v: BUILD_VERSION, aufgabe: b64(aufgabeRoh), teile: [] };
+  if (offen) meta.offen = b64(inhaltRoh);
   for (const [i, teil] of teile.entries()) {
     const salz = zufall(16);
     const huellen = [];
@@ -328,7 +343,7 @@ async function baueTuer(n, t) {
     if (!ok) throw new Error(`Selbsttest Tür ${n} fehlgeschlagen`);
     pruefTeile.push(ok);
   }
-  const test = JSON.parse(bytes2text(await entschluesseln(await aesSchluessel(xorAlle(pruefTeile)), loesungBlob)));
+  const test = JSON.parse(bytes2text(await entschluesseln(await aesSchluessel(offen ? inhaltRoh : xorAlle(pruefTeile)), loesungBlob)));
   if (test.text !== loesung.text) throw new Error(`Selbsttest Tür ${n} fehlgeschlagen`);
 
   fs.writeFileSync(path.join(OUT, `tuer-${nn(n)}.json`), JSON.stringify(meta));
@@ -348,6 +363,7 @@ function geheimnisse(n, t) {
   const l = t.loesung || {};
   if (l.text) g.push(l.text.slice(0, 40));
   if (l.link?.url) g.push(l.link.url);
+  if (a.typ === 'deutung') for (const f of a.felder || []) if (f?.meins) g.push(String(f.meins).slice(0, 40));
   if (l.geschenk?.text) g.push(l.geschenk.text.slice(0, 40));
   if (l.geschenk?.titel) g.push(l.geschenk.titel);
   return g.filter((s) => typeof s === 'string' && !/TODO/.test(s) && normalisiere(s).length >= 4);
