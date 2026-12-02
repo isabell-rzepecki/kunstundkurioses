@@ -48,6 +48,7 @@ Ersetze alles, wo **`TODO`** steht. Solange irgendwo noch `TODO` steht, bleibt d
 |---|---|---|
 | Mayla-Foto hinter Tür 7 | `private/mayla/` | `mayla-07.jpg` (oder `.png`/`.webp`) |
 | Bilder/Audios **in der Aufgabe** von Tür 7 (z. B. nachgestellte Cover, Hörschnipsel) | `private/medien/tuer-07/` | frei wählbar, muss **genau** so in der JSON stehen |
+| Bilder unter dem Auflösungstext (optional) | `private/medien/tuer-NN/` | frei wählbar, in `loesung.bilder` eintragen |
 | Geschenk-Bild für Tür 24 (optional) | `private/medien/tuer-24/` | frei wählbar, in `loesung.geschenk.bild` eintragen |
 
 - Immer zweistellig: `mayla-01.jpg`, … `mayla-24.jpg`.
@@ -114,7 +115,7 @@ In GitHub Desktop:
 | `medien.json` | Audio/Video/YouTube | eigene MP3/MP4 oder YouTube-ID |
 | `finalcode.json` | Finalcode | nur Tür 24 |
 
-Kombinieren geht: Unter `"medien"` kannst du bei **jedem** Typ Bilder, Audio, Video, YouTube, Zoom oder Hinweise einbauen. Ein YouTube-Video (oder Audio) kann auch erst in der Auflösung erscheinen: `"loesung": { …, "youtube": "VIDEO_ID" }`.
+Kombinieren geht: Unter `"medien"` kannst du bei **jedem** Typ Bilder, Audio, Video, YouTube, Zoom oder Hinweise einbauen. Ein YouTube-Video (oder Audio) kann auch erst in der Auflösung erscheinen: `"loesung": { …, "youtube": "VIDEO_ID" }`. Bilder unter dem Auflösungstext: `"loesung": { …, "bilder": [ { "datei": "bild.jpg", "unterschrift": "" } ] }` – die Bilder liegen in `private/medien/tuer-NN/` und werden mitverschlüsselt.
 
 **YouTube-ID finden:** In `https://www.youtube.com/watch?v=dQw4w9WgXcQ` ist die ID `dQw4w9WgXcQ`.
 

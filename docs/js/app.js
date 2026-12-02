@@ -1,5 +1,5 @@
-import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=3a05b887';
-import { baueMedien, baueAntwort, el } from './aufgaben.js?v=3a05b887';
+import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=04853a7d';
+import { baueMedien, baueAntwort, el } from './aufgaben.js?v=04853a7d';
 
 // ------------------------------------------------------------ Saalplan
 // Bewusst gemischte Reihenfolge; g = Format (b = breit, h = hoch, g = groß)
@@ -266,6 +266,12 @@ function zeigeLoesung(n, l, box, frisch) {
     box.append(el('p', { class: 'richtig-stempel' }, frisch ? 'Richtig!' : 'Erworben'), fig);
   }
   if (l.text) box.append(absaetze('loesung-text', l.text));
+  for (const b of l.bilder || []) {
+    const fig = el('figure', { class: 'loesung-bild' }, el('img', { src: b.src, alt: b.unterschrift || 'Bild zur Auflösung' }));
+    if (b.unterschrift) fig.append(el('figcaption', {}, b.unterschrift));
+    fig.addEventListener('click', () => zeigeGross(b.src));
+    box.append(fig);
+  }
   if (l.audio) box.append(el('audio', { controls: '', src: l.audio, preload: 'none' }));
   if (l.youtube) box.append(baueMedien([{ typ: 'youtube', id: l.youtube }], zeigeGross));
   if (l.link?.url && /^https?:\/\//.test(l.link.url)) {

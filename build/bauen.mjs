@@ -102,6 +102,7 @@ function referenzierteDateien(n, t) {
   if (a.typ === 'bilder') for (const b of a.bilder || []) if (b.datei) liste.push(b.datei);
   if (t.loesung?.geschenk?.bild) liste.push(t.loesung.geschenk.bild);
   if (t.loesung?.audio) liste.push(t.loesung.audio);
+  for (const b of t.loesung?.bilder || []) if (b?.datei) liste.push(b.datei);
   return liste.filter((d) => typeof d === 'string' && !/TODO/.test(d)).map((d) => medienPfad(n, d));
 }
 
@@ -284,11 +285,16 @@ async function baueTuer(n, t) {
 
   // Lösung
   const l = t.loesung || {};
+  const loesungBilder = [];
+  for (const b of Array.isArray(l.bilder) ? l.bilder : []) {
+    if (b?.datei) loesungBilder.push({ src: await bildDataUrl(M(b.datei), 1400), unterschrift: b.unterschrift || '' });
+  }
   const loesung = {
     text: l.text || '',
     link: l.link?.url ? { url: l.link.url, text: l.link.text || 'Zum Nachlesen' } : null,
     youtube: l.youtube || null,
     audio: l.audio ? dateiDataUrl(n, M(l.audio)) : null,
+    bilder: loesungBilder.length ? loesungBilder : undefined,
     foto: maylaDatei(n) ? await bildDataUrl(maylaDatei(n), 2000, 85) : null,
     geschenk: l.geschenk ? {
       titel: l.geschenk.titel || '', text: l.geschenk.text || '',
