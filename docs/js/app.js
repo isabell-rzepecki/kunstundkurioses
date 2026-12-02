@@ -1,5 +1,5 @@
-import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=0ea99eb1';
-import { baueMedien, baueAntwort, el } from './aufgaben.js?v=0ea99eb1';
+import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=28ee5546';
+import { baueMedien, baueAntwort, el } from './aufgaben.js?v=28ee5546';
 
 // ------------------------------------------------------------ Saalplan
 // Bewusst gemischte Reihenfolge; g = Format (b = breit, h = hoch, g = groß)
@@ -157,7 +157,7 @@ const FALSCH = [
   'Hmm, das Kunstwerk schweigt. Versuch’s nochmal!',
   'Die Kuratorin schüttelt sanft den Kopf …',
   'Leider nein – aber Kunst braucht Zeit.',
-  'Das war’s noch nicht. Ein zweiter Blick lohnt sich!',
+  'Das war’s noch nicht. Versuch’s noch einmal!',
 ];
 
 async function oeffneTuer(n) {
