@@ -232,6 +232,7 @@ video { width: 100%; border: var(--rand); background: #000; }
 .yt-play { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: var(--rot); border: 2px solid var(--papier-hell); font-size: 24px; padding-left: 4px; }
 .yt-start span:not(.yt-play) { font: 700 14px/1 var(--mono); }
 .yt-start small { font: 400 11px/1 var(--mono); opacity: .7; }
+.yt-extern { display: inline-block; margin-top: 10px; font: 400 12px/1.4 var(--mono); color: inherit; }
 
 .zoom { display: grid; gap: 10px; justify-items: start; }
 .zoom-rahmen { position: relative; border: var(--rand); box-shadow: 4px 4px 0 var(--tinte); overflow: hidden; background: var(--tinte); width: 100%; }

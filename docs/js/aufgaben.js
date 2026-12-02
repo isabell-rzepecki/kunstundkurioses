@@ -1,6 +1,6 @@
 // Wiederverwendbare Bausteine: Medien (Bild, Audio, Video, YouTube, Zoom, Hinweise)
 // und Antwort-Typen (Freitext, Auswahl, Schätzung, Zuordnung, Memory, Bilder, Finalcode).
-import { antwortString } from './kern.js?v=28ee5546';
+import { antwortString } from './kern.js?v=760165d3';
 
 export function el(tag, attrs = {}, ...kinder) {
   const e = document.createElement(tag);
@@ -46,7 +46,8 @@ function youtube(id, start = 0) {
     huelle.replaceChildren(el('iframe', { src, title: 'Video', allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', allowfullscreen: true, referrerpolicy: 'strict-origin-when-cross-origin' }));
   });
   huelle.append(knopf);
-  return huelle;
+  const extern = el('a', { class: 'yt-extern', href: `https://www.youtube.com/watch?v=${encodeURIComponent(id)}${start ? `&t=${Number(start)}s` : ''}`, target: '_blank', rel: 'noopener noreferrer' }, 'Startet nicht? Auf YouTube ansehen ↗');
+  return el('div', { class: 'yt-block' }, huelle, extern);
 }
 
 function zoom(stufen, zeigeGross) {
