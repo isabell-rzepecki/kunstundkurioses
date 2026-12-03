@@ -137,13 +137,13 @@ main { max-width: 1180px; margin: 0 auto; padding: 8px var(--gutter) 24px; }
 }
 @media (min-width: 640px) { .tuer-schild { font-size: 10.5px; } }
 
-/* verpackt: Geschenkband über geschlossenen Türen */
-.ist-zu::before, .ist-zu::after, .ist-klemmt::before, .ist-klemmt::after {
+/* verpackt: Geschenkband, bis das Türchen gelöst ist */
+.ist-zu::before, .ist-zu::after, .ist-klemmt::before, .ist-klemmt::after, .ist-offen::before, .ist-offen::after {
   content: ''; position: absolute; z-index: 1; background: var(--tinte); opacity: .88;
 }
-.ist-zu::before, .ist-klemmt::before { left: 62%; top: -10%; bottom: -10%; width: 11px; }
-.ist-zu::after, .ist-klemmt::after { top: 34%; left: -10%; right: -10%; height: 11px; }
-.farbe-tinte.ist-zu::before, .farbe-tinte.ist-zu::after, .farbe-tinte.ist-klemmt::before, .farbe-tinte.ist-klemmt::after { background: var(--rot); }
+.ist-zu::before, .ist-klemmt::before, .ist-offen::before { left: 68%; top: -10%; bottom: -10%; width: 11px; }
+.ist-zu::after, .ist-klemmt::after, .ist-offen::after { top: 34%; left: -10%; right: -10%; height: 11px; }
+.farbe-tinte.ist-zu::before, .farbe-tinte.ist-zu::after, .farbe-tinte.ist-klemmt::before, .farbe-tinte.ist-klemmt::after, .farbe-tinte.ist-offen::before, .farbe-tinte.ist-offen::after { background: var(--rot); }
 .ist-zu, .ist-klemmt { cursor: default; filter: saturate(.55); }
 .ist-zu .tuer-nr, .ist-klemmt .tuer-nr { opacity: .8; }
 
@@ -359,7 +359,9 @@ video { width: 100%; border: var(--rand); background: #000; }
 }
 
 /* Kleine Kacheln: Band höher, damit die Zahl frei bleibt */
-.f-n.ist-zu::after, .f-n.ist-klemmt::after { top: 20%; }
+.f-n.ist-zu::after, .f-n.ist-klemmt::after, .f-n.ist-offen::after { top: 20%; }
+/* Schild „offen“ links neben dem senkrechten Band, nie darauf */
+.ist-offen .tuer-schild { max-width: calc(68% - 11px); }
 
 /* Deutung: freie Titel + Vergleich in der Auflösung */
 .deutung { display: grid; gap: 16px; margin-bottom: 14px; }
