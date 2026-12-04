@@ -311,24 +311,24 @@ video { width: 100%; border: var(--rand); background: #000; }
 .feld span { font: 700 11px/1 var(--mono); text-transform: uppercase; letter-spacing: .08em; }
 .feld .eingabe { min-height: 44px; font-size: 16px; padding: 8px 10px; }
 
-.memory { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 10px; }
-@media (min-width: 560px) { .memory { grid-template-columns: repeat(4, 1fr); gap: 12px; } }
+.memory { --kw: 70px; --sp: 4; display: grid; grid-template-columns: repeat(var(--sp), var(--kw)); justify-content: center; gap: 6px; margin-bottom: 8px; }
+.memory-feld { scroll-margin-top: 50px; }
+.memory-status { text-align: center; margin: 0; }
 .karte { aspect-ratio: 3 / 4; padding: 0; border: 0; background: none; perspective: 600px; cursor: pointer; }
 .karte-innen { position: relative; display: block; width: 100%; height: 100%; transition: transform .4s; transform-style: preserve-3d; }
 .karte.auf .karte-innen, .karte.gefunden .karte-innen { transform: rotateY(180deg); }
 .karte-rueck, .karte-vorne { position: absolute; inset: 0; display: grid; place-items: center; border: var(--rand); border-radius: 6px; backface-visibility: hidden; -webkit-backface-visibility: hidden; overflow: hidden; }
-.karte-rueck { background: repeating-linear-gradient(45deg, var(--kobalt) 0 8px, #3a4ef5 8px 16px); color: var(--limette); font: 800 26px/1 var(--display); }
-.karte-vorne { background: #fff; transform: rotateY(180deg); padding: 6px; font: 700 12px/1.15 var(--text); text-align: center; hyphens: auto; overflow-wrap: break-word; }
+.karte-rueck { background: repeating-linear-gradient(45deg, var(--kobalt) 0 8px, #3a4ef5 8px 16px); color: var(--limette); font: 800 calc(var(--kw) * .32)/1 var(--display); }
+.karte-vorne { background: #fff; transform: rotateY(180deg); padding: 4px; font: 700 12px/1.15 var(--text); text-align: center; hyphens: auto; overflow-wrap: break-word; }
 .karte-vorne img { width: 100%; height: 100%; object-fit: cover; }
-.karte-text-innen { display: grid; gap: 4px; hyphens: auto; overflow-wrap: break-word; }
-.karte-text-innen b { font: 700 12px/1.1 var(--text); }
-.karte-text-innen small { font: 400 11px/1.2 var(--text); }
-.karte-text-innen.lang b { font-size: 11px; }
-.karte-text-innen.lang small { font-size: 9.5px; }
-@media (min-width: 560px) { .karte-text-innen b { font-size: 14px; } .karte-text-innen small { font-size: 12.5px; } .karte-text-innen.lang b { font-size: 13px; } .karte-text-innen.lang small { font-size: 11px; } }
+.karte-text-innen { display: grid; gap: 3px; hyphens: auto; overflow-wrap: break-word; }
+.memory .karte-text-innen b { font: 700 clamp(7.5px, calc(var(--kw) * .115), 14px)/1.1 var(--text); }
+.memory .karte-text-innen small { font: 400 clamp(7px, calc(var(--kw) * .1), 12.5px)/1.15 var(--text); }
+.memory .karte-text-innen.lang b { font-size: clamp(7px, calc(var(--kw) * .1), 13px); }
+.memory .karte-text-innen.lang small { font-size: clamp(6.5px, calc(var(--kw) * .085), 11px); }
 .karte-bild .karte-vorne { padding: 0; }
 .karte.gefunden .karte-vorne { border-color: var(--tanne); box-shadow: inset 0 0 0 4px var(--limette); }
-.karte.gefunden::after { content: '✓'; position: absolute; top: -7px; right: -7px; z-index: 2; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--limette); color: var(--tinte); border: 2px solid var(--tinte); font: 700 13px/1 var(--mono); }
+.karte.gefunden::after { content: '✓'; position: absolute; top: -5px; right: -5px; z-index: 2; display: grid; place-items: center; width: clamp(16px, calc(var(--kw) * .25), 24px); height: clamp(16px, calc(var(--kw) * .25), 24px); border-radius: 50%; background: var(--limette); color: var(--tinte); border: 2px solid var(--tinte); font: 700 clamp(10px, calc(var(--kw) * .13), 13px)/1 var(--mono); }
 .karte { position: relative; }
 .karte.treffer { animation: treffer 1.2s ease-out; }
 @keyframes treffer { 0%, 100% { filter: none; } 20%, 60% { filter: drop-shadow(0 0 10px var(--limette)) drop-shadow(0 0 4px var(--limette)); } }
@@ -400,3 +400,4 @@ video { width: 100%; border: var(--rand); background: #000; }
 .vergleich-ich span { background: var(--limette); }
 .vergleich-zeile p { margin: 6px 0 0; font-size: 16px; line-height: 1.45; overflow-wrap: anywhere; }
 @media (min-width: 640px) { .vergleich-karte { display: grid; grid-template-columns: 1fr 1fr; } .vergleich-karte h3 { grid-column: 1 / -1; } .vergleich-zeile + .vergleich-zeile { border-top: 0; border-left: 2px dashed var(--tinte); } }
+[hidden] { display: none !important; }

@@ -1,6 +1,6 @@
 // Wiederverwendbare Bausteine: Medien (Bild, Audio, Video, YouTube, Zoom, Hinweise)
 // und Antwort-Typen (Freitext, Auswahl, Schätzung, Zuordnung, Memory, Bilder, Finalcode).
-import { antwortString } from './kern.js?v=2bb012e5';
+import { antwortString } from './kern.js?v=d85316fa';
 
 export function el(tag, attrs = {}, ...kinder) {
   const e = document.createElement(tag);
@@ -287,7 +287,36 @@ export function baueAntwort(def, { teilPruefen, absenden, zeigeGross }) {
         });
         brett.append(karte);
       }
-      form.append(el('p', { class: 'antwort-klein' }, 'Finde die Paare: immer ein Kunstwerk und der passende Titel. Aufgedeckte Karten kannst du jederzeit antippen, um sie dir nochmal groß anzusehen.'), brett, status);
+      const feld = el('div', { class: 'memory-feld' }, brett, status);
+      form.append(el('p', { class: 'antwort-klein' }, 'Finde die Paare: immer ein Kunstwerk und der passende Titel. Aufgedeckte Karten kannst du jederzeit antippen, um sie dir nochmal groß anzusehen.'), feld);
+
+      // Kartengröße so wählen, dass alle Karten gleichzeitig auf den Bildschirm passen.
+      const LUECKE = 6;
+      const groesseAnpassen = () => {
+        const breite = brett.clientWidth;
+        if (!breite) return;
+        const leiste = document.querySelector('.fenster-leiste')?.offsetHeight || 44;
+        const hoehe = window.innerHeight - leiste - 24 - status.offsetHeight - 34;
+        const anzahl = def.karten.length;
+        let beste = { sp: 4, kw: 0 };
+        for (let sp = 2; sp <= 8; sp++) {
+          const reihen = Math.ceil(anzahl / sp);
+          const nachBreite = (breite - (sp - 1) * LUECKE) / sp;
+          const nachHoehe = ((hoehe - (reihen - 1) * LUECKE) / reihen) * 0.75;
+          const kw = Math.floor(Math.min(nachBreite, nachHoehe));
+          if (kw > beste.kw) beste = { sp, kw };
+        }
+        brett.style.setProperty('--sp', beste.sp);
+        brett.style.setProperty('--kw', `${Math.max(beste.kw, 40)}px`);
+      };
+      new ResizeObserver(groesseAnpassen).observe(brett);
+      window.addEventListener('resize', groesseAnpassen);
+      // Beim Spielen das ganze Brett in Sicht holen
+      brett.addEventListener('click', () => {
+        const r = feld.getBoundingClientRect();
+        const oben = (document.querySelector('.fenster-leiste')?.getBoundingClientRect().bottom || 0) + 4;
+        if (r.top < oben || r.bottom > window.innerHeight) feld.scrollIntoView({ block: 'center', behavior: 'instant' });
+      }, true);
       break;
     }
   }
