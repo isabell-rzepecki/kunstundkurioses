@@ -334,8 +334,8 @@ video { width: 100%; border: var(--rand); background: #000; }
 @keyframes treffer { 0%, 100% { filter: none; } 20%, 60% { filter: drop-shadow(0 0 10px var(--limette)) drop-shadow(0 0 4px var(--limette)); } }
 .memory-status { font-weight: 700; }
 /* Großansicht beim Aufdecken */
-.memory-ebene { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(17, 17, 17, .55); cursor: pointer; padding: 20px; }
-.memory-gross { position: relative; width: min(78vw, 380px, calc((100dvh - 80px) * .75)); aspect-ratio: 3 / 4; display: grid; place-items: center; background: #fff; border: 3px solid var(--tinte); border-radius: 10px; box-shadow: 8px 8px 0 var(--tinte); overflow: hidden; transform-origin: center; }
+.memory-ebene { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; place-content: center; gap: 14px; background: rgba(17, 17, 17, .65); cursor: pointer; padding: 20px; }
+.memory-gross { position: relative; width: min(78vw, 380px, calc((100dvh - 120px) * .75)); aspect-ratio: 3 / 4; display: grid; place-items: center; background: #fff; border: 3px solid var(--tinte); border-radius: 10px; box-shadow: 8px 8px 0 var(--tinte); overflow: hidden; transform-origin: center; }
 .memory-gross img { width: 100%; height: 100%; object-fit: contain; background: var(--papier-hell); }
 .memory-gross-text { padding: 22px; text-align: center; }
 .memory-gross .karte-text-innen { gap: 14px; hyphens: manual; }
@@ -404,3 +404,4 @@ video { width: 100%; border: var(--rand); background: #000; }
 .memory-leiste { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; }
 .ton-knopf { font: 700 12px/1 var(--mono); background: var(--papier-hell); color: var(--tinte); border: 2px solid var(--tinte); border-radius: 999px; padding: 6px 10px; cursor: pointer; box-shadow: 2px 2px 0 var(--tinte); }
 .ton-knopf[aria-pressed="false"] { opacity: .7; }
+.memory-ebene-hinweis { margin: 0 auto; font: 700 12px/1.3 var(--mono); color: var(--papier-hell); text-align: center; background: var(--tinte); border-radius: 999px; padding: 7px 12px; }

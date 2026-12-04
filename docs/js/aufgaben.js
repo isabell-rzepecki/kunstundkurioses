@@ -1,6 +1,6 @@
 // Wiederverwendbare Bausteine: Medien (Bild, Audio, Video, YouTube, Zoom, Hinweise)
 // und Antwort-Typen (Freitext, Auswahl, Schätzung, Zuordnung, Memory, Bilder, Finalcode).
-import { antwortString } from './kern.js?v=18972584';
+import { antwortString } from './kern.js?v=5da57141';
 
 export function el(tag, attrs = {}, ...kinder) {
   const e = document.createElement(tag);
@@ -206,7 +206,7 @@ export function baueAntwort(def, { teilPruefen, absenden, zeigeGross }) {
         const ebene = el('div', { class: 'memory-ebene' });
         const inhalt = k.art === 'bild' ? el('img', { src: k.src, alt: '' }) : karte.querySelector('.karte-vorne > span').cloneNode(true);
         const box = el('div', { class: `memory-gross memory-gross-${k.art}` }, inhalt);
-        ebene.append(box);
+        ebene.append(box, el('p', { class: 'memory-ebene-hinweis' }, 'Antippen, um die Karte zurückzulegen'));
         form.append(ebene);
         const ziel = box.getBoundingClientRect();
         const versatz = () => {
@@ -218,7 +218,6 @@ export function baueAntwort(def, { teilPruefen, absenden, zeigeGross }) {
         let zu = false;
         const schliessen = () => {
           if (zu) return; zu = true;
-          clearTimeout(uhr);
           const anim = box.animate([{ transform: 'none' }, { transform: versatz() }], { duration: 300, easing: 'cubic-bezier(.5, 0, .7, .4)', fill: 'forwards' });
           ebene.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' });
           anim.onfinish = () => {
@@ -228,7 +227,6 @@ export function baueAntwort(def, { teilPruefen, absenden, zeigeGross }) {
           };
         };
         ebene.addEventListener('click', schliessen);
-        const uhr = setTimeout(schliessen, 1800);
         // Treffer-Anzeige, sobald die Prüfung fertig ist (Promise oder fester Wert)
         Promise.resolve(treffer).then((t) => { if (t && !zu) box.append(el('span', { class: 'memory-treffer' }, '✓ Paar gefunden!')); });
       });
