@@ -98,7 +98,10 @@ function referenzierteDateien(n, t) {
   for (const m of t.medien || []) if (m.datei) liste.push(m.datei);
   const a = t.antwort || {};
   if (a.typ === 'zuordnung') for (const l of a.links || []) { if (l.audio) liste.push(l.audio); if (l.bild) liste.push(l.bild); }
-  if (a.typ === 'memory') for (const p of a.paare || []) if (p.bild) liste.push(p.bild);
+  if (a.typ === 'memory') {
+    for (const p of a.paare || []) if (p.bild) liste.push(p.bild);
+    for (const k of ['musik', 'hintergrund', 'aufdecken']) if (a[k]) liste.push(a[k]);
+  }
   if (a.typ === 'bilder') for (const b of a.bilder || []) if (b.datei) liste.push(b.datei);
   if (t.loesung?.geschenk?.bild) liste.push(t.loesung.geschenk.bild);
   if (t.loesung?.audio) liste.push(t.loesung.audio);
@@ -267,7 +270,9 @@ async function baueTuer(n, t) {
       for (const p of bilder) karten.push({ id: p.bildId, art: 'bild', src: await bildDataUrl(M(p.bild), 1100) });
       for (const p of paare) karten.push({ id: p.textId, art: 'text', text: p.text });
       // bildReihenfolge = Reihenfolge der Teile (Teil i gehört zu Bildkarte i)
-      oeffentlich = { typ: 'memory', frage: a.frage || '', bildReihenfolge: bilder.map((p) => p.bildId), karten: mische(karten) };
+      const ton = {};
+      for (const k of ['musik', 'hintergrund', 'aufdecken']) if (a[k]) ton[k] = dateiDataUrl(n, M(a[k]));
+      oeffentlich = { typ: 'memory', frage: a.frage || '', bildReihenfolge: bilder.map((p) => p.bildId), karten: mische(karten), ton };
       break;
     }
     case 'bilder': {

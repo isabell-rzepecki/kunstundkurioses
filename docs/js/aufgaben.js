@@ -1,6 +1,6 @@
 // Wiederverwendbare Bausteine: Medien (Bild, Audio, Video, YouTube, Zoom, Hinweise)
 // und Antwort-Typen (Freitext, Auswahl, Schätzung, Zuordnung, Memory, Bilder, Finalcode).
-import { antwortString } from './kern.js?v=d85316fa';
+import { antwortString } from './kern.js?v=18972584';
 
 export function el(tag, attrs = {}, ...kinder) {
   const e = document.createElement(tag);
@@ -199,6 +199,7 @@ export function baueAntwort(def, { teilPruefen, absenden, zeigeGross }) {
       let offen = [];        // aufgedeckte, (noch) nicht passende Karten – höchstens 2
       let gesperrt = false;  // während die Großansicht läuft
       let fertig = false;
+      const ton = memoryTon(def.ton || {}, form);
 
       // Großansicht: Karte wächst aus ihrem Platz in die Mitte und springt danach zurück.
       const gross = (karte, k, { treffer = null } = {}) => new Promise((fertigGezeigt) => {
@@ -254,8 +255,9 @@ export function baueAntwort(def, { teilPruefen, absenden, zeigeGross }) {
             return;
           }
           gesperrt = true;
+          ton.starten();
           // Zwei nicht passende Karten liegen noch offen: erst jetzt umdrehen.
-          if (offen.length === 2) { offen.forEach(zudecken); offen = []; }
+          if (offen.length === 2) { offen.forEach(zudecken); offen = []; ton.zudecken(); setTimeout(ton.aufdecken, 150); } else ton.aufdecken();
           karte.classList.add('auf');
           karte.setAttribute('aria-label', k.art === 'text' ? k.text : 'Bildkarte');
           offen.push(karte);
@@ -283,11 +285,13 @@ export function baueAntwort(def, { teilPruefen, absenden, zeigeGross }) {
           await gross(karte, k, { treffer: pruefung });
           if (pruefung) await pruefung;
           gesperrt = false;
-          if (antworten.every(Boolean)) { fertig = true; absenden(antworten); }
+          if (antworten.every(Boolean)) { fertig = true; ton.beenden(); absenden(antworten); }
         });
         brett.append(karte);
       }
-      const feld = el('div', { class: 'memory-feld' }, brett, status);
+      const leiste = el('div', { class: 'memory-leiste' }, status);
+      if (ton.knopf) leiste.append(ton.knopf);
+      const feld = el('div', { class: 'memory-feld' }, brett, leiste);
       form.append(el('p', { class: 'antwort-klein' }, 'Finde die Paare: immer ein Kunstwerk und der passende Titel. Aufgedeckte Karten kannst du jederzeit antippen, um sie dir nochmal groß anzusehen.'), feld);
 
       // Kartengröße so wählen, dass alle Karten gleichzeitig auf den Bildschirm passen.
@@ -295,8 +299,8 @@ export function baueAntwort(def, { teilPruefen, absenden, zeigeGross }) {
       const groesseAnpassen = () => {
         const breite = brett.clientWidth;
         if (!breite) return;
-        const leiste = document.querySelector('.fenster-leiste')?.offsetHeight || 44;
-        const hoehe = window.innerHeight - leiste - 24 - status.offsetHeight - 34;
+        const leisteOben = document.querySelector('.fenster-leiste')?.offsetHeight || 44;
+        const hoehe = window.innerHeight - leisteOben - 24 - leiste.offsetHeight - 34;
         const anzahl = def.karten.length;
         let beste = { sp: 4, kw: 0 };
         for (let sp = 2; sp <= 8; sp++) {
@@ -332,5 +336,109 @@ export function baueAntwort(def, { teilPruefen, absenden, zeigeGross }) {
   return {
     el: form,
     sperren(an) { form.querySelectorAll('button, input, select, textarea').forEach((x) => { x.disabled = an; }); form.classList.toggle('gesperrt', an); },
+  };
+}
+
+// ------------------------------------------------------------ Memory-Töne
+// Aufdeck-Geräusch und Schnurren werden im Browser erzeugt (keine Datei nötig);
+// eigene Dateien (musik / hintergrund / aufdecken) ersetzen bzw. ergänzen sie.
+const TON_SPEICHER = 'kuk.ton';
+function memoryTon(dateien, wurzel) {
+  let an = true;
+  try { an = localStorage.getItem(TON_SPEICHER) !== 'aus'; } catch { /* egal */ }
+  let ctx = null, gestartet = false, schnurrer = null, beendet = false;
+  const kontext = () => {
+    if (!ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) ctx = new AC(); }
+    if (ctx?.state === 'suspended') ctx.resume();
+    return ctx;
+  };
+  const datei = (src, lautst) => {
+    if (!src) return null;
+    const a = el('audio', { src, loop: '', preload: 'auto' });
+    a.volume = lautst; a.hidden = true;
+    wurzel.append(a);
+    return a;
+  };
+  const musik = datei(dateien.musik, 0.32);
+  const hintergrund = datei(dateien.hintergrund, 0.5);
+
+  function rauschen(c, dauer) {
+    const b = c.createBuffer(1, Math.ceil(c.sampleRate * dauer), c.sampleRate);
+    const d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    return b;
+  }
+  // „Klack“ einer Karte: kurzes, gefiltertes Rascheln + weicher Tisch-Tap
+  function klack(staerke = 1) {
+    if (!an) return;
+    if (dateien.aufdecken) { const a = new Audio(dateien.aufdecken); a.volume = 0.7 * staerke; a.play().catch(() => {}); return; }
+    const c = kontext(); if (!c) return;
+    const t = c.currentTime;
+    const q = c.createBufferSource(); q.buffer = rauschen(c, 0.12);
+    const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.setValueAtTime(3200, t); bp.frequency.exponentialRampToValueAtTime(1400, t + 0.08); bp.Q.value = 0.9;
+    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.55 * staerke, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.1);
+    q.connect(bp).connect(g).connect(c.destination); q.start(t); q.stop(t + 0.12);
+    const o = c.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(190, t + 0.03); o.frequency.exponentialRampToValueAtTime(80, t + 0.1);
+    const og = c.createGain(); og.gain.setValueAtTime(0.0001, t + 0.03); og.gain.exponentialRampToValueAtTime(0.35 * staerke, t + 0.035); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+    o.connect(og).connect(c.destination); o.start(t + 0.03); o.stop(t + 0.14);
+  }
+  // Schnurren: tiefes Brummen mit ~25 Hz Pulsen, das im Atemrhythmus an- und abschwillt
+  function schnurrenStart() {
+    const c = kontext(); if (!c || schnurrer) return;
+    const q = c.createBufferSource(); q.buffer = rauschen(c, 2); q.loop = true;
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 480; lp.Q.value = 2;
+    const puls = c.createGain(); puls.gain.value = 0.5;
+    const lfo = c.createOscillator(); lfo.type = 'sawtooth'; lfo.frequency.value = 24;
+    const lfoTiefe = c.createGain(); lfoTiefe.gain.value = 0.5; lfo.connect(lfoTiefe).connect(puls.gain);
+    const atem = c.createGain(); atem.gain.value = 0.6;
+    const atemLfo = c.createOscillator(); atemLfo.frequency.value = 0.38;
+    const atemTiefe = c.createGain(); atemTiefe.gain.value = 0.4; atemLfo.connect(atemTiefe).connect(atem.gain);
+    const gesamt = c.createGain(); gesamt.gain.setValueAtTime(0.0001, c.currentTime); gesamt.gain.exponentialRampToValueAtTime(1.6, c.currentTime + 2);
+    q.connect(lp).connect(puls).connect(atem).connect(gesamt).connect(c.destination);
+    q.start(); lfo.start(); atemLfo.start();
+    schnurrer = { gesamt, stop: () => { try { q.stop(); lfo.stop(); atemLfo.stop(); } catch { /* schon gestoppt */ } } };
+  }
+  function schnurrenStopp(sanft = false) {
+    if (!schnurrer || !ctx) return;
+    const s = schnurrer; schnurrer = null;
+    const t = ctx.currentTime;
+    s.gesamt.gain.cancelScheduledValues(t); s.gesamt.gain.setValueAtTime(Math.max(s.gesamt.gain.value, 0.0001), t);
+    s.gesamt.gain.exponentialRampToValueAtTime(0.0001, t + (sanft ? 1.5 : 0.15));
+    setTimeout(s.stop, sanft ? 1600 : 200);
+  }
+  function hintergrundAn() {
+    if (!an || beendet) return;
+    musik?.play().catch(() => {});
+    if (hintergrund) hintergrund.play().catch(() => {}); else schnurrenStart();
+  }
+  function hintergrundAus(sanft = false) {
+    for (const a of [musik, hintergrund]) {
+      if (!a) continue;
+      if (!sanft) { a.pause(); continue; }
+      const start = a.volume, t0 = performance.now();
+      const schritt = () => { const f = 1 - (performance.now() - t0) / 1500; if (f <= 0) { a.pause(); a.volume = start; } else { a.volume = start * f; requestAnimationFrame(schritt); } };
+      requestAnimationFrame(schritt);
+    }
+    schnurrenStopp(sanft);
+  }
+
+  const knopf = el('button', { type: 'button', class: 'ton-knopf', 'aria-pressed': String(an) });
+  const beschriften = () => { knopf.textContent = an ? '🔊 Ton an' : '🔇 Ton aus'; knopf.setAttribute('aria-pressed', String(an)); };
+  beschriften();
+  knopf.addEventListener('click', () => {
+    an = !an;
+    try { localStorage.setItem(TON_SPEICHER, an ? 'an' : 'aus'); } catch { /* egal */ }
+    beschriften();
+    if (an && gestartet) hintergrundAn(); else hintergrundAus();
+  });
+  // Fenster zu → alles verstummt
+  document.getElementById('fenster')?.addEventListener('close', () => { beendet = true; hintergrundAus(); ctx?.close?.(); }, { once: true });
+
+  return {
+    knopf,
+    starten() { if (gestartet) return; gestartet = true; kontext(); hintergrundAn(); },
+    aufdecken: () => klack(1),
+    zudecken: () => klack(0.45),
+    beenden() { beendet = true; setTimeout(() => hintergrundAus(true), 1200); },
   };
 }

@@ -108,13 +108,15 @@ In GitHub Desktop:
 | `schaetzung.json` | Schätzfrage | Zahlenbereiche zur Auswahl |
 | `zuordnung.json` | Zuordnung mit Audio | Hörschnipsel ↔ Genre, inkl. Köder |
 | `zuordnung_werke.json` | Zuordnung mit Bildern | Werk ↔ Stil, inkl. Köder |
-| `memory.json` | Memory | Bildkarte ↔ Textkarte |
+| `memory.json` | Memory | Bildkarte ↔ Textkarte; optional mit Tönen (siehe unten) |
 | `bilder.json` | Mehrere Bilder | z. B. Tür 3: je Album + Band |
 | `zoom.json` | Zoom-Stufen | Bild Stück für Stück aufdecken |
 | `hinweise.json` | Hinweise nacheinander | „Wer bin ich?“ |
 | `medien.json` | Audio/Video/YouTube | eigene MP3/MP4 oder YouTube-ID |
 | `deutung.json` | Ohne Richtig/Falsch | eigene Titel/Deutungen, danach Vergleich mit deinen (z. B. Tür 4) |
 | `finalcode.json` | Finalcode | nur Tür 24 |
+
+**Memory mit Tönen:** Beim Aufdecken macht jede Karte ein Klack-Geräusch, und im Hintergrund schnurrt eine Katze. Beides erzeugt der Browser selbst, dafür brauchst du keine Datei. Optional kannst du unter `"antwort"` eigene MP3-Dateien aus `private/medien/tuer-NN/` eintragen: `"musik": "jazz.mp3"` (Hintergrundmusik in Schleife), `"hintergrund": "schnurren.mp3"` (ersetzt das erzeugte Schnurren), `"aufdecken": "karte.mp3"` (ersetzt das Klack). Der Ton startet beim ersten Antippen einer Karte und lässt sich mit dem Knopf „Ton an/aus“ abschalten.
 
 Kombinieren geht: Unter `"medien"` kannst du bei **jedem** Typ Bilder, Audio, Video, YouTube, Zoom oder Hinweise einbauen. Ein YouTube-Video (oder Audio) kann auch erst in der Auflösung erscheinen: `"loesung": { …, "youtube": "VIDEO_ID" }`. Bilder unter dem Auflösungstext: `"loesung": { …, "bilder": [ { "datei": "bild.jpg", "unterschrift": "" } ] }` – die Bilder liegen in `private/medien/tuer-NN/` und werden mitverschlüsselt.
 
