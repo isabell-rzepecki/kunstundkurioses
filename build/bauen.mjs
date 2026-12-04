@@ -15,7 +15,7 @@ import {
   verschluesseln, entschluesseln, text2bytes, bytes2text, xorAlle,
 } from '../docs/js/kern.js';
 
-const BUILD_VERSION = '2';
+const BUILD_VERSION = '3';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PRIV = path.join(ROOT, 'private');
 const VORL = path.join(ROOT, 'vorlagen');
@@ -212,7 +212,6 @@ function mische(arr) {
   }
   return a;
 }
-const kurzId = () => Array.from(zufall(4), (b) => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
 
 // ---------------------------------------------------------------- Eine Tür bauen
 async function baueTuer(n, t) {
@@ -259,11 +258,13 @@ async function baueTuer(n, t) {
       break;
     }
     case 'memory': {
-      const paare = a.paare.map((p) => ({ ...p, bildId: kurzId(), textId: kurzId() }));
-      const bilder = mische(paare);
+      // Feste Kennungen (aus Tür + Inhalt abgeleitet): Neu-Bauen erhält den gespeicherten Fortschritt.
+      const festId = (s) => Array.from(createHash('sha256').update(s).digest().subarray(0, 6), (b) => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
+      const paare = a.paare.map((p, i) => ({ ...p, bildId: festId(`bild|${n}|${i}|${p.bild}`), textId: festId(`text|${n}|${p.text}`) }));
+      const bilder = [...paare].sort((x, y) => (x.bildId < y.bildId ? -1 : 1));
       for (const p of bilder) teile.push({ varianten: [antwortString.paar(p.textId)], iter: ITER_WAHL });
       const karten = [];
-      for (const p of bilder) karten.push({ id: p.bildId, art: 'bild', src: await bildDataUrl(M(p.bild), 500) });
+      for (const p of bilder) karten.push({ id: p.bildId, art: 'bild', src: await bildDataUrl(M(p.bild), 1100) });
       for (const p of paare) karten.push({ id: p.textId, art: 'text', text: p.text });
       // bildReihenfolge = Reihenfolge der Teile (Teil i gehört zu Bildkarte i)
       oeffentlich = { typ: 'memory', frage: a.frage || '', bildReihenfolge: bilder.map((p) => p.bildId), karten: mische(karten) };
