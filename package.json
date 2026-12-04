@@ -7,7 +7,8 @@
   "scripts": {
     "bauen": "node build/bauen.mjs",
     "neu-bauen": "node build/bauen.mjs --neu",
-    "vorschau": "node build/vorschau.mjs"
+    "vorschau": "node build/vorschau.mjs",
+    "vorschau-handy": "node build/vorschau.mjs --handy"
   },
   "dependencies": {
     "sharp": "0.35.6"
