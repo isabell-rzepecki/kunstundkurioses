@@ -1,6 +1,6 @@
 // Wiederverwendbare Bausteine: Medien (Bild, Audio, Video, YouTube, Zoom, Hinweise)
 // und Antwort-Typen (Freitext, Auswahl, Schätzung, Zuordnung, Memory, Bilder, Finalcode).
-import { antwortString } from './kern.js?v=2e30e77e';
+import { antwortString } from './kern.js?v=2bb012e5';
 
 export function el(tag, attrs = {}, ...kinder) {
   const e = document.createElement(tag);
@@ -287,7 +287,7 @@ export function baueAntwort(def, { teilPruefen, absenden, zeigeGross }) {
         });
         brett.append(karte);
       }
-      form.append(el('p', { class: 'antwort-klein' }, 'Finde die Paare: immer ein Bild und der passende Titel. Aufgedeckte Karten kannst du jederzeit antippen, um sie dir nochmal groß anzusehen.'), brett, status);
+      form.append(el('p', { class: 'antwort-klein' }, 'Finde die Paare: immer ein Kunstwerk und der passende Titel. Aufgedeckte Karten kannst du jederzeit antippen, um sie dir nochmal groß anzusehen.'), brett, status);
       break;
     }
   }
