@@ -311,22 +311,37 @@ video { width: 100%; border: var(--rand); background: #000; }
 .feld span { font: 700 11px/1 var(--mono); text-transform: uppercase; letter-spacing: .08em; }
 .feld .eingabe { min-height: 44px; font-size: 16px; padding: 8px 10px; }
 
-.memory { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; margin-bottom: 10px; }
+.memory { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 10px; }
+@media (min-width: 560px) { .memory { grid-template-columns: repeat(4, 1fr); gap: 12px; } }
 .karte { aspect-ratio: 3 / 4; padding: 0; border: 0; background: none; perspective: 600px; cursor: pointer; }
 .karte-innen { position: relative; display: block; width: 100%; height: 100%; transition: transform .4s; transform-style: preserve-3d; }
 .karte.auf .karte-innen, .karte.gefunden .karte-innen { transform: rotateY(180deg); }
 .karte-rueck, .karte-vorne { position: absolute; inset: 0; display: grid; place-items: center; border: var(--rand); border-radius: 6px; backface-visibility: hidden; -webkit-backface-visibility: hidden; overflow: hidden; }
 .karte-rueck { background: repeating-linear-gradient(45deg, var(--kobalt) 0 8px, #3a4ef5 8px 16px); color: var(--limette); font: 800 26px/1 var(--display); }
-.karte-vorne { background: #fff; transform: rotateY(180deg); padding: 4px; font: 700 12px/1.15 var(--text); text-align: center; hyphens: auto; overflow-wrap: break-word; }
+.karte-vorne { background: #fff; transform: rotateY(180deg); padding: 6px; font: 700 12px/1.15 var(--text); text-align: center; hyphens: auto; overflow-wrap: break-word; }
 .karte-vorne img { width: 100%; height: 100%; object-fit: cover; }
 .karte-text-innen { display: grid; gap: 4px; hyphens: auto; overflow-wrap: break-word; }
-.karte-text-innen b { font: 700 11px/1.1 var(--text); }
-.karte-text-innen small { font: 400 10.5px/1.15 var(--text); }
-.karte-text-innen.lang b { font-size: 10.5px; }
-.karte-text-innen.lang small { font-size: 9px; }
-@media (min-width: 480px) { .karte-text-innen b { font-size: 13px; } .karte-text-innen small { font-size: 11.5px; } .karte-text-innen.lang b { font-size: 12px; } .karte-text-innen.lang small { font-size: 10.5px; } }
+.karte-text-innen b { font: 700 12px/1.1 var(--text); }
+.karte-text-innen small { font: 400 11px/1.2 var(--text); }
+.karte-text-innen.lang b { font-size: 11px; }
+.karte-text-innen.lang small { font-size: 9.5px; }
+@media (min-width: 560px) { .karte-text-innen b { font-size: 14px; } .karte-text-innen small { font-size: 12.5px; } .karte-text-innen.lang b { font-size: 13px; } .karte-text-innen.lang small { font-size: 11px; } }
 .karte-bild .karte-vorne { padding: 0; }
-.karte.gefunden .karte-vorne { border-color: var(--tanne); box-shadow: inset 0 0 0 3px var(--limette); }
+.karte.gefunden .karte-vorne { border-color: var(--tanne); box-shadow: inset 0 0 0 4px var(--limette); }
+.karte.gefunden::after { content: '✓'; position: absolute; top: -7px; right: -7px; z-index: 2; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--limette); color: var(--tinte); border: 2px solid var(--tinte); font: 700 13px/1 var(--mono); }
+.karte { position: relative; }
+.karte.treffer { animation: treffer 1.2s ease-out; }
+@keyframes treffer { 0%, 100% { filter: none; } 20%, 60% { filter: drop-shadow(0 0 10px var(--limette)) drop-shadow(0 0 4px var(--limette)); } }
+.memory-status { font-weight: 700; }
+/* Großansicht beim Aufdecken */
+.memory-ebene { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(17, 17, 17, .55); cursor: pointer; padding: 20px; }
+.memory-gross { position: relative; width: min(78vw, 380px, calc((100dvh - 80px) * .75)); aspect-ratio: 3 / 4; display: grid; place-items: center; background: #fff; border: 3px solid var(--tinte); border-radius: 10px; box-shadow: 8px 8px 0 var(--tinte); overflow: hidden; transform-origin: center; }
+.memory-gross img { width: 100%; height: 100%; object-fit: contain; background: var(--papier-hell); }
+.memory-gross-text { padding: 22px; text-align: center; }
+.memory-gross .karte-text-innen { gap: 14px; hyphens: manual; }
+.memory-gross .karte-text-innen b, .memory-gross .karte-text-innen.lang b { font: 800 clamp(20px, 6vw, 28px)/1.15 var(--display); }
+.memory-gross .karte-text-innen small, .memory-gross .karte-text-innen.lang small { font: 400 clamp(16px, 4.6vw, 21px)/1.3 var(--text); }
+.memory-treffer { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%) rotate(-3deg); white-space: nowrap; background: var(--limette); color: var(--tinte); border: 2px solid var(--tinte); box-shadow: 3px 3px 0 var(--tinte); padding: 7px 12px; font: 700 14px/1 var(--mono); text-transform: uppercase; letter-spacing: .06em; animation: einfliegen .35s cubic-bezier(.3, 1.5, .5, 1); }
 
 /* Meldungen */
 .meldung { margin: 14px 0 0; font: 700 14px/1.4 var(--mono); }

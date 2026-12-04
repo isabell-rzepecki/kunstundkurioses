@@ -1,6 +1,6 @@
 // Wiederverwendbare Bausteine: Medien (Bild, Audio, Video, YouTube, Zoom, Hinweise)
 // und Antwort-Typen (Freitext, Auswahl, Schätzung, Zuordnung, Memory, Bilder, Finalcode).
-import { antwortString } from './kern.js?v=e1ac887a';
+import { antwortString } from './kern.js?v=2e30e77e';
 
 export function el(tag, attrs = {}, ...kinder) {
   const e = document.createElement(tag);
@@ -195,48 +195,99 @@ export function baueAntwort(def, { teilPruefen, absenden, zeigeGross }) {
       knopf.hidden = true;
       const antworten = def.bildReihenfolge.map(() => null);
       const brett = el('div', { class: 'memory' });
-      const status = el('p', { class: 'antwort-klein' }, `0 von ${antworten.length} Paaren gefunden`);
-      let offen = [];
-      let gesperrt = false;
+      const status = el('p', { class: 'antwort-klein memory-status' }, `0 von ${antworten.length} Paaren gefunden`);
+      let offen = [];        // aufgedeckte, (noch) nicht passende Karten – höchstens 2
+      let gesperrt = false;  // während die Großansicht läuft
+      let fertig = false;
+
+      // Großansicht: Karte wächst aus ihrem Platz in die Mitte und springt danach zurück.
+      const gross = (karte, k, { treffer = null } = {}) => new Promise((fertigGezeigt) => {
+        const ebene = el('div', { class: 'memory-ebene' });
+        const inhalt = k.art === 'bild' ? el('img', { src: k.src, alt: '' }) : karte.querySelector('.karte-vorne > span').cloneNode(true);
+        const box = el('div', { class: `memory-gross memory-gross-${k.art}` }, inhalt);
+        ebene.append(box);
+        form.append(ebene);
+        const ziel = box.getBoundingClientRect();
+        const versatz = () => {
+          const r = karte.getBoundingClientRect();
+          return `translate(${r.left + r.width / 2 - (ziel.left + ziel.width / 2)}px, ${r.top + r.height / 2 - (ziel.top + ziel.height / 2)}px) scale(${r.width / ziel.width}, ${r.height / ziel.height})`;
+        };
+        box.animate([{ transform: versatz(), opacity: 0.6 }, { transform: 'none', opacity: 1 }], { duration: 320, easing: 'cubic-bezier(.3, 1.3, .5, 1)' });
+        ebene.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 });
+        let zu = false;
+        const schliessen = () => {
+          if (zu) return; zu = true;
+          clearTimeout(uhr);
+          const anim = box.animate([{ transform: 'none' }, { transform: versatz() }], { duration: 300, easing: 'cubic-bezier(.5, 0, .7, .4)', fill: 'forwards' });
+          ebene.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' });
+          anim.onfinish = () => {
+            ebene.remove();
+            karte.animate([{ transform: 'scale(1.08)' }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.3, 1.6, .5, 1)' });
+            fertigGezeigt();
+          };
+        };
+        ebene.addEventListener('click', schliessen);
+        const uhr = setTimeout(schliessen, 1800);
+        // Treffer-Anzeige, sobald die Prüfung fertig ist (Promise oder fester Wert)
+        Promise.resolve(treffer).then((t) => { if (t && !zu) box.append(el('span', { class: 'memory-treffer' }, '✓ Paar gefunden!')); });
+      });
+
+      const zudecken = (karte) => {
+        karte.classList.remove('auf');
+        karte.setAttribute('aria-label', 'Verdeckte Karte');
+      };
+
       for (const k of def.karten) {
-        const teile = k.art === 'text' ? String(k.text).split(/\s+[–—-]\s+/) : [];
+        const teileText = k.art === 'text' ? String(k.text).split(/\s+[–—-]\s+/) : [];
+        const lang = k.art === 'text' && k.text.length > 45 ? ' lang' : '';
         const vorne = k.art === 'bild' ? el('img', { src: k.src, alt: '' })
-          : teile.length === 2 ? el('span', { class: `karte-text-innen${k.text.length > 45 ? ' lang' : ''}` }, el('b', {}, teile[0]), el('small', {}, teile[1]))
-          : el('span', { class: `karte-text-innen${k.text.length > 45 ? ' lang' : ''}` }, k.text);
+          : teileText.length === 2 ? el('span', { class: `karte-text-innen${lang}` }, el('b', {}, teileText[0]), el('small', {}, teileText[1]))
+          : el('span', { class: `karte-text-innen${lang}` }, k.text);
         const karte = el('button', { type: 'button', class: `karte karte-${k.art}`, 'aria-label': 'Verdeckte Karte' },
           el('span', { class: 'karte-innen' }, el('span', { class: 'karte-rueck' }, '&'), el('span', { class: 'karte-vorne' }, vorne)));
         karte.dataset.id = k.id; karte.dataset.art = k.art;
         karte.addEventListener('click', async () => {
-          if (gesperrt || karte.classList.contains('auf') || karte.classList.contains('gefunden')) return;
+          if (gesperrt || fertig) return;
+          // Schon offen oder gefunden: nur nochmal groß ansehen, kein Spielzug.
+          if (karte.classList.contains('auf') || karte.classList.contains('gefunden')) {
+            gesperrt = true; await gross(karte, k); gesperrt = false;
+            return;
+          }
+          gesperrt = true;
+          // Zwei nicht passende Karten liegen noch offen: erst jetzt umdrehen.
+          if (offen.length === 2) { offen.forEach(zudecken); offen = []; }
           karte.classList.add('auf');
           karte.setAttribute('aria-label', k.art === 'text' ? k.text : 'Bildkarte');
           offen.push(karte);
-          if (offen.length < 2) return;
-          gesperrt = true;
-          const [a, b] = offen;
-          let treffer = false;
-          if (a.dataset.art !== b.dataset.art) {
-            const bild = a.dataset.art === 'bild' ? a : b;
-            const text = bild === a ? b : a;
-            const i = def.bildReihenfolge.indexOf(bild.dataset.id);
-            const s = antwortString.paar(text.dataset.id);
-            if (await teilPruefen(i, s)) { antworten[i] = s; treffer = true; }
+
+          let pruefung = null;
+          if (offen.length === 2) {
+            const [a, b] = offen;
+            pruefung = (async () => {
+              if (a.dataset.art === b.dataset.art) return false;
+              const bild = a.dataset.art === 'bild' ? a : b;
+              const text = bild === a ? b : a;
+              const i = def.bildReihenfolge.indexOf(bild.dataset.id);
+              const s = antwortString.paar(text.dataset.id);
+              if (await teilPruefen(i, s)) { antworten[i] = s; return true; }
+              return false;
+            })();
+            pruefung.then((t) => {
+              if (!t) return;
+              for (const x of [a, b]) { x.classList.remove('auf'); x.classList.add('gefunden', 'treffer'); setTimeout(() => x.classList.remove('treffer'), 1400); }
+              offen = [];
+              const anzahl = antworten.filter(Boolean).length;
+              status.textContent = `${anzahl} von ${antworten.length} Paaren gefunden`;
+            });
           }
-          if (treffer) {
-            a.classList.add('gefunden'); b.classList.add('gefunden');
-            const anzahl = antworten.filter(Boolean).length;
-            status.textContent = `${anzahl} von ${antworten.length} Paaren gefunden`;
-            if (anzahl === antworten.length) absenden(antworten);
-          } else {
-            await new Promise((r) => setTimeout(r, 900));
-            a.classList.remove('auf'); b.classList.remove('auf');
-            a.setAttribute('aria-label', 'Verdeckte Karte'); b.setAttribute('aria-label', 'Verdeckte Karte');
-          }
-          offen = []; gesperrt = false;
+          await gross(karte, k, { treffer: pruefung });
+          if (pruefung) await pruefung;
+          gesperrt = false;
+          if (antworten.every(Boolean)) { fertig = true; absenden(antworten); }
         });
         brett.append(karte);
       }
-      form.append(el('p', { class: 'antwort-klein' }, 'Finde die Paare: immer ein Bild und der passende Begriff.'), brett, status);
+      form.append(el('p', { class: 'antwort-klein' }, 'Finde die Paare: immer ein Bild und der passende Titel. Aufgedeckte Karten kannst du jederzeit antippen, um sie dir nochmal groß anzusehen.'), brett, status);
       break;
     }
   }
