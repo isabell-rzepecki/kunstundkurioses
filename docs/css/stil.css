@@ -317,8 +317,14 @@ video { width: 100%; border: var(--rand); background: #000; }
 .karte.auf .karte-innen, .karte.gefunden .karte-innen { transform: rotateY(180deg); }
 .karte-rueck, .karte-vorne { position: absolute; inset: 0; display: grid; place-items: center; border: var(--rand); border-radius: 6px; backface-visibility: hidden; -webkit-backface-visibility: hidden; overflow: hidden; }
 .karte-rueck { background: repeating-linear-gradient(45deg, var(--kobalt) 0 8px, #3a4ef5 8px 16px); color: var(--limette); font: 800 26px/1 var(--display); }
-.karte-vorne { background: #fff; transform: rotateY(180deg); padding: 4px; font: 700 12px/1.15 var(--text); text-align: center; hyphens: auto; overflow-wrap: anywhere; }
+.karte-vorne { background: #fff; transform: rotateY(180deg); padding: 4px; font: 700 12px/1.15 var(--text); text-align: center; hyphens: auto; overflow-wrap: break-word; }
 .karte-vorne img { width: 100%; height: 100%; object-fit: cover; }
+.karte-text-innen { display: grid; gap: 4px; hyphens: auto; overflow-wrap: break-word; }
+.karte-text-innen b { font: 700 11px/1.1 var(--text); }
+.karte-text-innen small { font: 400 10.5px/1.15 var(--text); }
+.karte-text-innen.lang b { font-size: 10.5px; }
+.karte-text-innen.lang small { font-size: 9px; }
+@media (min-width: 480px) { .karte-text-innen b { font-size: 13px; } .karte-text-innen small { font-size: 11.5px; } .karte-text-innen.lang b { font-size: 12px; } .karte-text-innen.lang small { font-size: 10.5px; } }
 .karte-bild .karte-vorne { padding: 0; }
 .karte.gefunden .karte-vorne { border-color: var(--tanne); box-shadow: inset 0 0 0 3px var(--limette); }
 

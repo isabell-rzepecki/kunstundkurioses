@@ -1,6 +1,6 @@
 // Wiederverwendbare Bausteine: Medien (Bild, Audio, Video, YouTube, Zoom, Hinweise)
 // und Antwort-Typen (Freitext, Auswahl, Schätzung, Zuordnung, Memory, Bilder, Finalcode).
-import { antwortString } from './kern.js?v=021ce69d';
+import { antwortString } from './kern.js?v=e1ac887a';
 
 export function el(tag, attrs = {}, ...kinder) {
   const e = document.createElement(tag);
@@ -199,7 +199,10 @@ export function baueAntwort(def, { teilPruefen, absenden, zeigeGross }) {
       let offen = [];
       let gesperrt = false;
       for (const k of def.karten) {
-        const vorne = k.art === 'bild' ? el('img', { src: k.src, alt: '' }) : el('span', {}, k.text);
+        const teile = k.art === 'text' ? String(k.text).split(/\s+[–—-]\s+/) : [];
+        const vorne = k.art === 'bild' ? el('img', { src: k.src, alt: '' })
+          : teile.length === 2 ? el('span', { class: `karte-text-innen${k.text.length > 45 ? ' lang' : ''}` }, el('b', {}, teile[0]), el('small', {}, teile[1]))
+          : el('span', { class: `karte-text-innen${k.text.length > 45 ? ' lang' : ''}` }, k.text);
         const karte = el('button', { type: 'button', class: `karte karte-${k.art}`, 'aria-label': 'Verdeckte Karte' },
           el('span', { class: 'karte-innen' }, el('span', { class: 'karte-rueck' }, '&'), el('span', { class: 'karte-vorne' }, vorne)));
         karte.dataset.id = k.id; karte.dataset.art = k.art;
