@@ -123,7 +123,7 @@ Der Testmodus (`?datum=…`, `?reset`) funktioniert hier genauso wie am Rechner.
 | `memory.json` | Memory | Bildkarte ↔ Textkarte; optional mit Tönen (siehe unten) |
 | `bilder.json` | Mehrere Bilder | z. B. Tür 3: je Album + Band |
 | `zoom.json` | Zoom-Stufen | Bild Stück für Stück aufdecken |
-| `hinweise.json` | Hinweise nacheinander | „Wer bin ich?“ |
+| `hinweise.json` | Hinweise nacheinander | „Wer bin ich?“ – mit `"start": 0` ist anfangs noch kein Hinweis sichtbar |
 | `medien.json` | Audio/Video/YouTube | eigene MP3/MP4 oder YouTube-ID |
 | `deutung.json` | Ohne Richtig/Falsch | eigene Titel/Deutungen, danach Vergleich mit deinen (z. B. Tür 4) |
 | `finalcode.json` | Finalcode | nur Tür 24 |

@@ -294,7 +294,7 @@ async function baueTuer(n, t) {
     else if (m.typ === 'video') medien.push({ typ: 'video', src: dateiDataUrl(n, M(m.datei)), unterschrift: m.unterschrift || '' });
     else if (m.typ === 'youtube') medien.push({ typ: 'youtube', id: m.id, start: m.start || 0, unterschrift: m.unterschrift || '' });
     else if (m.typ === 'zoom') medien.push({ typ: 'zoom', stufen: await zoomStufen(M(m.datei), m.fokus, m.stufen), unterschrift: m.unterschrift || '' });
-    else if (m.typ === 'hinweise') medien.push({ typ: 'hinweise', liste: m.liste, unterschrift: m.unterschrift || '' });
+    else if (m.typ === 'hinweise') medien.push({ typ: 'hinweise', liste: m.liste, start: m.start === 0 ? 0 : 1, unterschrift: m.unterschrift || '' });
     else warnungen.push(`Tür ${n}: unbekannter Medientyp „${m.typ}“ wird ignoriert`);
   }
 

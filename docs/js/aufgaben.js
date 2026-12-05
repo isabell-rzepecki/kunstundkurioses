@@ -1,6 +1,6 @@
 // Wiederverwendbare Bausteine: Medien (Bild, Audio, Video, YouTube, Zoom, Hinweise)
 // und Antwort-Typen (Freitext, Auswahl, Schätzung, Zuordnung, Memory, Bilder, Finalcode).
-import { antwortString } from './kern.js?v=cb0dfeca';
+import { antwortString } from './kern.js?v=96d54621';
 
 export function el(tag, attrs = {}, ...kinder) {
   const e = document.createElement(tag);
@@ -30,7 +30,7 @@ export function baueMedien(medien, zeigeGross) {
     } else if (m.typ === 'zoom') {
       fig.append(zoom(m.stufen, zeigeGross));
     } else if (m.typ === 'hinweise') {
-      fig.append(hinweise(m.liste));
+      fig.append(hinweise(m.liste, m.start ?? 1));
     }
     if (m.unterschrift) fig.append(el('figcaption', {}, m.unterschrift));
     box.append(fig);
@@ -70,17 +70,18 @@ function zoom(stufen, zeigeGross) {
   return box;
 }
 
-function hinweise(liste) {
+function hinweise(liste, start = 1) {
   // Wie viele Hinweise schon aufgedeckt sind, bleibt auf diesem Gerät gespeichert.
   const schluessel = 'kuk.hinweise.' + Array.from(liste.join('|')).reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36);
-  let i = 1;
-  try { i = Math.min(Math.max(Number(localStorage.getItem(schluessel)) || 1, 1), liste.length); } catch { /* egal */ }
+  let i = start;
+  try { const g = localStorage.getItem(schluessel); if (g !== null) i = Math.min(Math.max(Number(g) || 0, start), liste.length); } catch { /* egal */ }
   const box = el('div', { class: 'hinweise' });
   const ol = el('ol');
   const knopf = el('button', { class: 'knopf knopf-klein', type: 'button' });
   const auf = () => {
     ol.replaceChildren(...liste.slice(0, i).map((h, j) => el('li', { class: j === i - 1 ? 'neu' : '' }, h)));
-    knopf.textContent = `Nächster Hinweis (${Math.min(i + 1, liste.length)}/${liste.length})`;
+    knopf.textContent = i === 0 ? `Hinweis anzeigen (1/${liste.length})` : `Nächster Hinweis (${Math.min(i + 1, liste.length)}/${liste.length})`;
+    ol.hidden = i === 0;
     knopf.hidden = i >= liste.length;
   };
   knopf.addEventListener('click', () => { i++; try { localStorage.setItem(schluessel, String(i)); } catch { /* egal */ } auf(); });
