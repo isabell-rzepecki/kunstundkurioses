@@ -89,6 +89,18 @@ In GitHub Desktop:
 
 ---
 
+### Auf dem Handy testen (optional)
+
+1. Rechner und Handy müssen im **selben WLAN** sein.
+2. Im Terminal: `npm run vorschau-handy`
+3. Im Terminal erscheint eine Adresse wie `https://192.168.178.23:8080/?datum=2026-12-24`. Tippe sie auf dem Handy genau so in den Browser.
+4. Das Handy warnt vor einer „nicht sicheren“ oder „nicht privaten“ Verbindung. Das ist hier normal, weil die Vorschau ein eigenes Test-Zertifikat benutzt.
+   - iPhone (Safari): „Details einblenden“ → „diese Website besuchen“ → bestätigen
+   - Android (Chrome): „Erweitert“ → „Weiter zu … (unsicher)“
+5. Fragt Windows beim Start nach der Firewall: „Private Netzwerke“ erlauben.
+
+Der Testmodus (`?datum=…`, `?reset`) funktioniert hier genauso wie am Rechner. Auf der echten Seite (github.io) bleibt er gesperrt.
+
 ## D. So funktioniert der Schutz (kurz)
 
 - Die richtige Antwort **ist** der Schlüssel. Mayla-Foto, Auflösungstext und Link werden damit verschlüsselt (PBKDF2 + AES-GCM). Ohne richtige Antwort kann niemand sie öffnen – auch nicht mit Blick in den Quelltext.

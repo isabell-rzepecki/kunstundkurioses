@@ -1,5 +1,5 @@
-import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=5da57141';
-import { baueMedien, baueAntwort, el } from './aufgaben.js?v=5da57141';
+import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=7dcb4858';
+import { baueMedien, baueAntwort, el } from './aufgaben.js?v=7dcb4858';
 
 // ------------------------------------------------------------ Saalplan
 // Bewusst gemischte Reihenfolge; g = Format (b = breit, h = hoch, g = groß)
@@ -15,7 +15,8 @@ const $ = (s) => document.querySelector(s);
 const raster = $('#raster');
 const fenster = $('#fenster');
 const inhalt = $('#fenster-inhalt');
-const istLokal = ['localhost', '127.0.0.1', '[::1]', ''].includes(location.hostname);
+// Testmodus nur auf dem eigenen Rechner bzw. im eigenen WLAN (Vorschau), nie auf github.io
+const istLokal = ['localhost', '127.0.0.1', '[::1]', ''].includes(location.hostname) || /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)\d+\.\d+$/.test(location.hostname);
 const params = new URLSearchParams(location.search);
 
 let INDEX = { jahr: 2026, tueren: {} };
