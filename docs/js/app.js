@@ -1,5 +1,5 @@
-import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=7dcb4858';
-import { baueMedien, baueAntwort, el } from './aufgaben.js?v=7dcb4858';
+import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=cb0dfeca';
+import { baueMedien, baueAntwort, el } from './aufgaben.js?v=cb0dfeca';
 
 // ------------------------------------------------------------ Saalplan
 // Bewusst gemischte Reihenfolge; g = Format (b = breit, h = hoch, g = groß)
@@ -272,7 +272,10 @@ function zeigeLoesung(n, l, box, frisch, antworten = []) {
       el('figcaption', {}, `Mayla, Exponat ${nn(n)} · antippen zum Vergrößern`),
     );
     fig.addEventListener('click', () => zeigeGross(l.foto));
-    box.append(el('p', { class: 'richtig-stempel' }, !frisch ? 'Erworben' : l.vergleich ? 'Abgegeben!' : 'Richtig!'), fig);
+    box.append(el('p', { class: 'richtig-stempel' }, !frisch ? 'Erworben' : l.vergleich ? 'Abgegeben!' : 'Richtig!'));
+    // Optional: Auflösungstext vor dem Foto
+    if (l.textZuerst && l.text) box.append(absaetze('loesung-text loesung-text-zuerst', l.text));
+    box.append(fig);
   }
   if (l.vergleich) {
     const liste = el('div', { class: 'vergleich' });
@@ -285,7 +288,7 @@ function zeigeLoesung(n, l, box, frisch, antworten = []) {
     });
     box.append(liste);
   }
-  if (l.text) box.append(absaetze('loesung-text', l.text));
+  if (l.text && !(l.textZuerst && l.foto)) box.append(absaetze('loesung-text', l.text));
   for (const b of l.bilder || []) {
     const fig = el('figure', { class: 'loesung-bild' }, el('img', { src: b.src, alt: b.unterschrift || 'Bild zur Auflösung' }));
     if (b.unterschrift) fig.append(el('figcaption', {}, b.unterschrift));
@@ -389,7 +392,7 @@ $('#sichern').addEventListener('click', zeigeSicherung);
 // ------------------------------------------------------------ Start
 async function start() {
   if (istLokal && params.has('reset')) {
-    try { localStorage.removeItem(SPEICHER); } catch {}
+    try { localStorage.removeItem(SPEICHER); Object.keys(localStorage).filter((k) => k.startsWith('kuk.hinweise.')).forEach((k) => localStorage.removeItem(k)); } catch {}
     FORTSCHRITT = {};
   }
   const uebernommen = sicherungEinlesen();

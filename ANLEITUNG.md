@@ -130,7 +130,7 @@ Der Testmodus (`?datum=…`, `?reset`) funktioniert hier genauso wie am Rechner.
 
 **Memory mit Tönen:** Beim Aufdecken macht jede Karte ein Klack-Geräusch, und im Hintergrund schnurrt eine Katze. Beides erzeugt der Browser selbst, dafür brauchst du keine Datei. Optional kannst du unter `"antwort"` eigene MP3-Dateien aus `private/medien/tuer-NN/` eintragen: `"musik": "jazz.mp3"` (Hintergrundmusik in Schleife), `"hintergrund": "schnurren.mp3"` (ersetzt das erzeugte Schnurren), `"aufdecken": "karte.mp3"` (ersetzt das Klack). Der Ton startet beim ersten Antippen einer Karte und lässt sich mit dem Knopf „Ton an/aus“ abschalten.
 
-Kombinieren geht: Unter `"medien"` kannst du bei **jedem** Typ Bilder, Audio, Video, YouTube, Zoom oder Hinweise einbauen. Ein YouTube-Video (oder Audio) kann auch erst in der Auflösung erscheinen: `"loesung": { …, "youtube": "VIDEO_ID" }`. Bilder unter dem Auflösungstext: `"loesung": { …, "bilder": [ { "datei": "bild.jpg", "unterschrift": "" } ] }` – die Bilder liegen in `private/medien/tuer-NN/` und werden mitverschlüsselt.
+Kombinieren geht: Unter `"medien"` kannst du bei **jedem** Typ Bilder, Audio, Video, YouTube, Zoom oder Hinweise einbauen. Ein YouTube-Video (oder Audio) kann auch erst in der Auflösung erscheinen: `"loesung": { …, "youtube": "VIDEO_ID" }`. Soll der Auflösungstext vor dem Mayla-Foto stehen statt darunter: `"loesung": { …, "textZuerst": true }`. Bilder unter dem Auflösungstext: `"loesung": { …, "bilder": [ { "datei": "bild.jpg", "unterschrift": "" } ] }` – die Bilder liegen in `private/medien/tuer-NN/` und werden mitverschlüsselt.
 
 **YouTube-ID finden:** In `https://www.youtube.com/watch?v=dQw4w9WgXcQ` ist die ID `dQw4w9WgXcQ`.
 

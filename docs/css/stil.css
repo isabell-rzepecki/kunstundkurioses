@@ -359,6 +359,7 @@ video { width: 100%; border: var(--rand); background: #000; }
 .polaroid img { width: 100%; }
 .polaroid figcaption { font: 400 12px/1.3 var(--mono); margin-top: 10px; text-align: center; }
 .loesung-text { margin: 26px 0 0; font-size: 17px; }
+.loesung-text-zuerst { margin: 22px 0 28px; }
 .loesung-bild { margin: 18px 0 0; }
 .loesung-bild img { border: var(--rand); box-shadow: 4px 4px 0 var(--tinte); cursor: zoom-in; margin: 0 auto; max-height: 60vh; }
 .loesung-bild figcaption { font: 400 12px/1.4 var(--mono); margin-top: 6px; text-align: center; }

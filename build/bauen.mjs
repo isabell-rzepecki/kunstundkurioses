@@ -313,6 +313,7 @@ async function baueTuer(n, t) {
     youtube: l.youtube || null,
     audio: l.audio ? dateiDataUrl(n, M(l.audio)) : null,
     bilder: loesungBilder.length ? loesungBilder : undefined,
+    textZuerst: l.textZuerst === true ? true : undefined,
     vergleich: a.typ === 'deutung' ? a.felder.map((f) => ({ name: f.name, meins: f.meins })) : undefined,
     foto: maylaDatei(n) ? await bildDataUrl(maylaDatei(n), 2000, 85) : null,
     geschenk: l.geschenk ? {

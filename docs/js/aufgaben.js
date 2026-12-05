@@ -1,6 +1,6 @@
 // Wiederverwendbare Bausteine: Medien (Bild, Audio, Video, YouTube, Zoom, Hinweise)
 // und Antwort-Typen (Freitext, Auswahl, Schätzung, Zuordnung, Memory, Bilder, Finalcode).
-import { antwortString } from './kern.js?v=7dcb4858';
+import { antwortString } from './kern.js?v=cb0dfeca';
 
 export function el(tag, attrs = {}, ...kinder) {
   const e = document.createElement(tag);
@@ -71,7 +71,10 @@ function zoom(stufen, zeigeGross) {
 }
 
 function hinweise(liste) {
+  // Wie viele Hinweise schon aufgedeckt sind, bleibt auf diesem Gerät gespeichert.
+  const schluessel = 'kuk.hinweise.' + Array.from(liste.join('|')).reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36);
   let i = 1;
+  try { i = Math.min(Math.max(Number(localStorage.getItem(schluessel)) || 1, 1), liste.length); } catch { /* egal */ }
   const box = el('div', { class: 'hinweise' });
   const ol = el('ol');
   const knopf = el('button', { class: 'knopf knopf-klein', type: 'button' });
@@ -80,7 +83,7 @@ function hinweise(liste) {
     knopf.textContent = `Nächster Hinweis (${Math.min(i + 1, liste.length)}/${liste.length})`;
     knopf.hidden = i >= liste.length;
   };
-  knopf.addEventListener('click', () => { i++; auf(); });
+  knopf.addEventListener('click', () => { i++; try { localStorage.setItem(schluessel, String(i)); } catch { /* egal */ } auf(); });
   box.append(ol, knopf);
   auf();
   return box;
