@@ -430,3 +430,10 @@ video { width: 100%; border: var(--rand); background: #000; }
 .zuordnung-auszug:empty { display: none; }
 .zuordnung-zeile { min-width: 0; }
 .zuordnung-schnipsel .zuordnung-wahl select { font: 700 16px/1.2 var(--text); }
+
+/* Überschrift über einem Medium, Steckbrief-Karten */
+.medium-ueberschrift { font: 800 16px/1.2 var(--display); margin: 6px 0 10px; }
+.steckbriefe { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 10px; }
+.steckbrief { background: #fff; border: var(--rand); box-shadow: 3px 3px 0 var(--tinte); padding: 10px 12px 12px; }
+.steckbrief-name { font: 800 15px/1.2 var(--display); margin: 0 0 6px; padding-bottom: 6px; border-bottom: 2px dashed var(--tinte); }
+.steckbrief-text { margin: 0; font-size: 14px; line-height: 1.45; }

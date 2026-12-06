@@ -1,6 +1,6 @@
 // Wiederverwendbare Bausteine: Medien (Bild, Audio, Video, YouTube, Zoom, Hinweise)
 // und Antwort-Typen (Freitext, Auswahl, Schätzung, Zuordnung, Memory, Bilder, Finalcode).
-import { antwortString } from './kern.js?v=3781702f';
+import { antwortString } from './kern.js?v=3775a10c';
 
 export function el(tag, attrs = {}, ...kinder) {
   const e = document.createElement(tag);
@@ -17,6 +17,7 @@ export function baueMedien(medien, zeigeGross) {
   const box = el('div', { class: 'medien' });
   for (const m of medien) {
     const fig = el('figure', { class: `medium medium-${m.typ}` });
+    if (m.ueberschrift) fig.append(el('h3', { class: 'medium-ueberschrift' }, m.ueberschrift));
     if (m.typ === 'bild') {
       const img = el('img', { src: m.src, alt: m.unterschrift || 'Bild zur Aufgabe', loading: 'lazy' });
       img.addEventListener('click', () => zeigeGross(m.src));
@@ -30,7 +31,9 @@ export function baueMedien(medien, zeigeGross) {
     } else if (m.typ === 'zoom') {
       fig.append(zoom(m.stufen, zeigeGross, m.eigene));
     } else if (m.typ === 'hinweise') {
-      fig.append(hinweise(m.liste, m.start ?? 1));
+      fig.append(hinweise(m.liste, m.start ?? 1, m.knopf));
+    } else if (m.typ === 'steckbriefe') {
+      fig.append(el('div', { class: 'steckbriefe' }, ...m.liste.map((s) => el('div', { class: 'steckbrief' }, el('p', { class: 'steckbrief-name' }, s.name), el('p', { class: 'steckbrief-text' }, s.text)))));
     }
     if (m.unterschrift) fig.append(el('figcaption', {}, m.unterschrift));
     box.append(fig);
@@ -85,7 +88,7 @@ function zoom(stufen, zeigeGross, eigene = false) {
   return box;
 }
 
-function hinweise(liste, start = 1) {
+function hinweise(liste, start = 1, knopfText = '') {
   // Wie viele Hinweise schon aufgedeckt sind, bleibt auf diesem Gerät gespeichert.
   const schluessel = 'kuk.hinweise.' + Array.from(liste.join('|')).reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36);
   let i = start;
@@ -95,7 +98,8 @@ function hinweise(liste, start = 1) {
   const knopf = el('button', { class: 'knopf knopf-klein', type: 'button' });
   const auf = () => {
     ol.replaceChildren(...liste.slice(0, i).map((h, j) => el('li', { class: j === i - 1 ? 'neu' : '' }, h)));
-    knopf.textContent = i === 0 ? `Hinweis anzeigen (1/${liste.length})` : `Nächster Hinweis (${Math.min(i + 1, liste.length)}/${liste.length})`;
+    knopf.textContent = knopfText ? `${knopfText} (${Math.min(i + 1, liste.length)}/${liste.length})`
+      : i === 0 ? `Hinweis anzeigen (1/${liste.length})` : `Nächster Hinweis (${Math.min(i + 1, liste.length)}/${liste.length})`;
     ol.hidden = i === 0;
     knopf.hidden = i >= liste.length;
   };
