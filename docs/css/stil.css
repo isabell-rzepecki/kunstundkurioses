@@ -215,6 +215,7 @@ main { max-width: 1180px; margin: 0 auto; padding: 8px var(--gutter) 24px; }
 .exponat-unter { margin: 6px 0 0; font-style: italic; }
 .text p { margin: 0 0 .75em; white-space: pre-line; }
 .text p:last-child { margin-bottom: 0; }
+.text a { color: inherit; font-weight: 700; text-decoration: underline; text-decoration-color: var(--rot); text-decoration-thickness: 2px; text-underline-offset: 3px; overflow-wrap: anywhere; }
 .aufgabe-text { font-size: 17px; margin: 0 0 16px; }
 .aufgabe.eingeklappt .medien, .aufgabe.eingeklappt .aufgabe-text { display: none; }
 
