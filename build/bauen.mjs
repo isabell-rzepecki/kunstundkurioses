@@ -432,6 +432,8 @@ async function main() {
       continue;
     }
     const h = createHash('sha256').update(BUILD_VERSION).update(roh);
+    // Türen mit Funktionen, die ältere Bauprogramme ignoriert haben, sicher neu bauen
+    if (t.antwort?.typ === 'zuordnung' && Array.isArray(t.antwort.beschreibungen)) h.update('beschreibungen-v1');
     for (const f of [...referenzierteDateien(n, t), maylaDatei(n)].filter(Boolean)) h.update(f).update(fs.readFileSync(f));
     const hash = h.digest('hex').slice(0, 12);
     if (!NEU && cache[n] === hash && veroeffentlicht) { zeilen.push([n, 'gleich', []]); continue; }
