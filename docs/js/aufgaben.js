@@ -1,6 +1,6 @@
 // Wiederverwendbare Bausteine: Medien (Bild, Audio, Video, YouTube, Zoom, Hinweise)
 // und Antwort-Typen (Freitext, Auswahl, Schätzung, Zuordnung, Memory, Bilder, Finalcode).
-import { antwortString } from './kern.js?v=96d54621';
+import { antwortString } from './kern.js?v=b0a50cb2';
 
 export function el(tag, attrs = {}, ...kinder) {
   const e = document.createElement(tag);
@@ -132,6 +132,43 @@ export function baueAntwort(def, { teilPruefen, absenden, zeigeGross }) {
       break;
     }
     case 'zuordnung': {
+      if (def.darstellung === 'beschreibungen') {
+        // Beschreibungen 1–n als Liste, Hörschnipsel A, B, C … mit Auswahl „Beschreibung x“
+        if (def.anleitung) form.append(el('p', { class: 'antwort-klein' }, def.anleitung));
+        const ol = el('ol', { class: 'beschreibungen' });
+        def.rechts.forEach((r, i) => ol.append(el('li', {}, el('span', { class: 'beschreibung-nr' }, String(i + 1)), el('p', {}, r))));
+        const selects = [];
+        const liste = el('ol', { class: 'zuordnung zuordnung-schnipsel' });
+        const beschriften = () => {
+          for (const sel of selects) {
+            for (const o of sel.options) {
+              if (!o.value) continue;
+              const nr = def.rechts.indexOf(o.value) + 1;
+              const vergeben = selects.some((x) => x !== sel && x.value === o.value);
+              o.textContent = `Beschreibung ${nr}${vergeben ? ' (schon vergeben)' : ''}`;
+            }
+            const auszug = sel.closest('li').querySelector('.zuordnung-auszug');
+            auszug.textContent = sel.value ? `„${sel.value.split(/(?<=[.!?])\s/)[0]}“` : '';
+          }
+        };
+        def.links.forEach((l, i) => {
+          const buchstabe = String.fromCharCode(65 + i);
+          const sel = el('select', { 'aria-label': `Beschreibung für Hörschnipsel ${buchstabe}` },
+            el('option', { value: '' }, '– bitte wählen –'), ...def.rechts.map((r) => el('option', { value: r }, '')));
+          selects.push(sel);
+          const li = el('li', { class: 'zuordnung-zeile' },
+            el('div', { class: 'zuordnung-links' }, el('span', { class: 'zuordnung-nr zuordnung-buchstabe' }, buchstabe), el('span', { class: 'zuordnung-text' }, `Hörschnipsel ${buchstabe}`)));
+          if (l.audio) li.append(el('audio', { controls: true, src: l.audio, preload: 'metadata' }));
+          li.append(el('label', { class: 'zuordnung-wahl' }, el('span', {}, '→'), sel), el('p', { class: 'zuordnung-auszug' }));
+          sel.addEventListener('change', () => { li.classList.toggle('gesetzt', !!sel.value); beschriften(); });
+          liste.append(li);
+        });
+        beschriften();
+        form.append(el('h3', { class: 'antwort-zwischen' }, 'Die Beschreibungen'), ol, el('h3', { class: 'antwort-zwischen' }, 'Die Hörschnipsel'), liste);
+        hinweisLeer = 'Bitte ordne zuerst jedem Hörschnipsel eine Beschreibung zu.';
+        sammeln = () => (selects.some((x) => !x.value) ? null : selects.map((x) => antwortString.wahl(x.value)));
+        break;
+      }
       if (def.anleitung) form.append(el('p', { class: 'antwort-klein' }, def.anleitung));
       const selects = [];
       const liste = el('ol', { class: 'zuordnung' });

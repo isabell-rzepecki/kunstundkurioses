@@ -1,5 +1,5 @@
-import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=96d54621';
-import { baueMedien, baueAntwort, el } from './aufgaben.js?v=96d54621';
+import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=b0a50cb2';
+import { baueMedien, baueAntwort, el } from './aufgaben.js?v=b0a50cb2';
 
 // ------------------------------------------------------------ Saalplan
 // Bewusst gemischte Reihenfolge; g = Format (b = breit, h = hoch, g = groß)
@@ -236,7 +236,9 @@ async function oeffneTuer(n) {
         meldung.className = 'meldung falsch wackeln';
         const saetze = aufgabe.falsch?.length ? aufgabe.falsch : FALSCH;
         const satz = saetze[Math.floor(Math.random() * saetze.length)];
-        meldung.textContent = r.gesamt > 1 ? `${r.richtig} von ${r.gesamt} richtig. ${satz}` : satz;
+        // {x} = Anzahl richtig, {y} = Anzahl gesamt – sonst wird „X von Y richtig.“ vorangestellt
+        meldung.textContent = /\{x\}/.test(satz) ? satz.replace(/\{x\}/g, r.richtig).replace(/\{y\}/g, r.gesamt)
+          : r.gesamt > 1 ? `${r.richtig} von ${r.gesamt} richtig. ${satz}` : satz;
       }
     },
   });
@@ -246,8 +248,24 @@ async function oeffneTuer(n) {
 /** Text mit Leerzeilen in echte Absätze aufteilen. */
 function absaetze(klasse, text) {
   const box = el('div', { class: `text ${klasse}` });
-  for (const a of String(text).split(/\n\s*\n/)) if (a.trim()) box.append(el('p', {}, a.trim()));
+  for (const a of String(text).split(/\n\s*\n/)) if (a.trim()) box.append(zeile(a.trim()));
   return box;
+}
+/** Ein Absatz: einzelne Zeilenumbrüche bleiben erhalten, [Text](https://…) wird zum Link. */
+function zeile(text) {
+  const p = el('p');
+  text.split('\n').forEach((z, i) => {
+    if (i) p.append(el('br'));
+    let rest = z;
+    const muster = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/;
+    let m;
+    while ((m = rest.match(muster))) {
+      p.append(rest.slice(0, m.index), el('a', { href: m[2], target: '_blank', rel: 'noopener noreferrer' }, m[1]));
+      rest = rest.slice(m.index + m[0].length);
+    }
+    p.append(rest);
+  });
+  return p;
 }
 
 function zeigeLoesung(n, l, box, frisch, antworten = []) {
