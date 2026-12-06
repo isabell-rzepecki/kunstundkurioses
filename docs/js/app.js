@@ -1,5 +1,5 @@
-import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=4d598eb3';
-import { baueMedien, baueAntwort, el } from './aufgaben.js?v=4d598eb3';
+import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=3781702f';
+import { baueMedien, baueAntwort, el } from './aufgaben.js?v=3781702f';
 
 // ------------------------------------------------------------ Saalplan
 // Bewusst gemischte Reihenfolge; g = Format (b = breit, h = hoch, g = groß)
@@ -89,11 +89,24 @@ async function versucheLoesung(n, meta, antworten) {
     schluessel.push(k);
     if (k) richtig++;
   }
-  if (richtig < meta.teile.length) return { ok: false, richtig, gesamt: meta.teile.length };
+  if (richtig < meta.teile.length) return { ok: false, richtig, gesamt: meta.teile.length, treffer: schluessel.map(Boolean) };
   const blob = await holeBin(`data/tuer-${nn(n)}.loesung.bin${ver(n)}`);
   const loesung = JSON.parse(bytes2text(await entschluesseln(await aesSchluessel(xorAlle(schluessel)), blob)));
   loesungCache.set(n, loesung);
   return { ok: true, loesung };
+}
+
+/** Eigene Rückmeldungen bei Feldern: „Beinahe“-Antwort (per Hash) oder genau ein Feld richtig. */
+async function besondereMeldung(def, antworten, r) {
+  if (def.typ !== 'freitext' || !Array.isArray(def.felder) || !r.treffer) return '';
+  for (const b of def.beinahe || []) {
+    const a = antworten[b.feld];
+    if (a == null || r.treffer[b.feld]) continue;
+    const h = new Uint8Array(await crypto.subtle.digest('SHA-256', text2bytes(b.salz + a)));
+    if (Array.from(h, (x) => x.toString(16).padStart(2, '0')).join('') === b.hash) return b.meldung;
+  }
+  if (r.richtig === 1) return def.teilRichtig?.[r.treffer.indexOf(true)] || '';
+  return '';
 }
 
 // ------------------------------------------------------------ Raster
@@ -239,11 +252,16 @@ async function oeffneTuer(n) {
         baueRaster();
       } else {
         meldung.className = 'meldung falsch wackeln';
-        const saetze = aufgabe.falsch?.length ? aufgabe.falsch : FALSCH;
-        const satz = saetze[Math.floor(Math.random() * saetze.length)];
+        const besonders = await besondereMeldung(aufgabe.antwort, antworten, r);
+        // Sätze mit „nurVorGanzemBild“ nur, solange beim Zoom noch nicht das ganze Bild zu sehen ist
+        const zoomOffen = !!aufgabeBox.querySelector('.zoom:not([data-ganz])');
+        let saetze = (aufgabe.falsch?.length ? aufgabe.falsch : FALSCH).filter((x) => typeof x === 'string' || zoomOffen);
+        if (!saetze.length) saetze = FALSCH;
+        const gewaehlt = saetze[Math.floor(Math.random() * saetze.length)];
+        const satz = typeof gewaehlt === 'string' ? gewaehlt : gewaehlt.text;
         // {x} = Anzahl richtig, {y} = Anzahl gesamt – sonst wird „X von Y richtig.“ vorangestellt
-        meldung.textContent = /\{x\}/.test(satz) ? satz.replace(/\{x\}/g, r.richtig).replace(/\{y\}/g, r.gesamt)
-          : r.gesamt > 1 ? `${r.richtig} von ${r.gesamt} richtig. ${satz}` : satz;
+        meldung.textContent = besonders || (/\{x\}/.test(satz) ? satz.replace(/\{x\}/g, r.richtig).replace(/\{y\}/g, r.gesamt)
+          : r.gesamt > 1 && !aufgabe.antwort.felder ? `${r.richtig} von ${r.gesamt} richtig. ${satz}` : satz);
       }
     },
   });
@@ -415,7 +433,7 @@ $('#sichern').addEventListener('click', zeigeSicherung);
 // ------------------------------------------------------------ Start
 async function start() {
   if (istLokal && params.has('reset')) {
-    try { localStorage.removeItem(SPEICHER); Object.keys(localStorage).filter((k) => k.startsWith('kuk.hinweise.')).forEach((k) => localStorage.removeItem(k)); } catch {}
+    try { localStorage.removeItem(SPEICHER); Object.keys(localStorage).filter((k) => (k.startsWith('kuk.hinweise.') || k.startsWith('kuk.zoom.'))).forEach((k) => localStorage.removeItem(k)); } catch {}
     FORTSCHRITT = {};
   }
   const uebernommen = sicherungEinlesen();

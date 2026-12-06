@@ -1,6 +1,6 @@
 // Wiederverwendbare Bausteine: Medien (Bild, Audio, Video, YouTube, Zoom, Hinweise)
 // und Antwort-Typen (Freitext, Auswahl, Schätzung, Zuordnung, Memory, Bilder, Finalcode).
-import { antwortString } from './kern.js?v=4d598eb3';
+import { antwortString } from './kern.js?v=3781702f';
 
 export function el(tag, attrs = {}, ...kinder) {
   const e = document.createElement(tag);
@@ -28,7 +28,7 @@ export function baueMedien(medien, zeigeGross) {
     } else if (m.typ === 'youtube') {
       fig.append(youtube(m.id, m.start));
     } else if (m.typ === 'zoom') {
-      fig.append(zoom(m.stufen, zeigeGross));
+      fig.append(zoom(m.stufen, zeigeGross, m.eigene));
     } else if (m.typ === 'hinweise') {
       fig.append(hinweise(m.liste, m.start ?? 1));
     }
@@ -50,23 +50,38 @@ function youtube(id, start = 0) {
   return el('div', { class: 'yt-block' }, huelle, extern);
 }
 
-function zoom(stufen, zeigeGross) {
-  let i = 0;
-  const box = el('div', { class: 'zoom' });
-  const img = el('img', { src: stufen[0], alt: 'Ausschnitt' });
+function zoom(stufen, zeigeGross, eigene = false) {
+  // Erreichte Stufe bleibt auf diesem Gerät gespeichert; schon gesehene Stufen bleiben als Vorschau antippbar.
+  const schluessel = 'kuk.zoom.' + Array.from(stufen[0].slice(-400)).reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36);
+  let erreicht = 0;
+  try { erreicht = Math.min(Math.max(Number(localStorage.getItem(schluessel)) || 0, 0), stufen.length - 1); } catch { /* egal */ }
+  let i = erreicht;
+  const box = el('div', { class: `zoom${eigene ? ' zoom-eigen' : ''}` });
+  const img = el('img', { src: stufen[i], alt: 'Ausschnitt' });
   const zaehler = el('span', { class: 'zoom-zaehler' });
-  const knopf = el('button', { class: 'knopf knopf-klein', type: 'button' });
-  const auf = () => {
+  const leiste = el('div', { class: 'zoom-leiste' });
+  const knopf = el('button', { class: 'knopf knopf-klein', type: 'button' }, 'Weiter rauszoomen');
+  const auf = (animieren) => {
     img.src = stufen[i];
-    zaehler.textContent = `Stufe ${i + 1}/${stufen.length}`;
-    knopf.textContent = i < stufen.length - 1 ? 'Weiter rauszoomen' : 'Ganzes Bild';
-    knopf.disabled = i >= stufen.length - 1;
-    img.classList.remove('rein'); void img.offsetWidth; img.classList.add('rein');
+    zaehler.textContent = i === stufen.length - 1 ? 'Ganzes Bild' : `Ausschnitt ${i + 1}/${stufen.length}`;
+    knopf.hidden = erreicht >= stufen.length - 1;
+    if (erreicht >= stufen.length - 1) box.dataset.ganz = 'ja';
+    leiste.replaceChildren(...(erreicht > 0 ? stufen.slice(0, erreicht + 1).map((src, j) => {
+      const v = el('button', { type: 'button', class: `zoom-vorschau${j === i ? ' aktiv' : ''}`, 'aria-label': j === stufen.length - 1 ? 'Ganzes Bild zeigen' : `Ausschnitt ${j + 1} zeigen` }, el('img', { src, alt: '' }), el('span', {}, String(j + 1)));
+      v.addEventListener('click', () => { i = j; auf(true); });
+      return v;
+    }) : []));
+    if (animieren) { img.classList.remove('rein'); void img.offsetWidth; img.classList.add('rein'); }
   };
-  knopf.addEventListener('click', () => { if (i < stufen.length - 1) { i++; auf(); } });
+  knopf.addEventListener('click', () => {
+    if (erreicht < stufen.length - 1) erreicht++;
+    i = erreicht;
+    try { localStorage.setItem(schluessel, String(erreicht)); } catch { /* egal */ }
+    auf(true);
+  });
   img.addEventListener('click', () => zeigeGross(stufen[i]));
-  box.append(el('div', { class: 'zoom-rahmen' }, img, zaehler), knopf);
-  auf();
+  box.append(el('div', { class: 'zoom-rahmen' }, img, zaehler), leiste, knopf);
+  auf(false);
   return box;
 }
 
@@ -101,6 +116,15 @@ export function baueAntwort(def, { teilPruefen, absenden, zeigeGross }) {
 
   switch (def.typ) {
     case 'freitext':
+      if (Array.isArray(def.felder)) {
+        const felder = def.felder.map((f) => el('input', { type: 'text', class: 'eingabe', placeholder: f, 'aria-label': f, autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'next' }));
+        if (def.hinweis) form.append(el('p', { class: 'antwort-klein' }, def.hinweis));
+        felder.forEach((input, i) => form.append(el('label', { class: 'feld' }, el('span', {}, def.felder[i]), input)));
+        hinweisLeer = 'Bitte fülle mindestens ein Feld aus.';
+        sammeln = () => (felder.every((f) => !f.value.trim()) ? null : felder.map((f) => (f.value.trim() ? antwortString.text(f.value) : null)));
+        break;
+      }
+      // falls through
     case 'finalcode': {
       const input = el('input', {
         type: 'text', class: def.typ === 'finalcode' ? 'eingabe eingabe-code' : 'eingabe', 'aria-label': def.frage || 'Antwort',

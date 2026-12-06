@@ -95,7 +95,7 @@ function medienPfad(n, datei) {
 /** Alle Dateien sammeln, die eine Tür referenziert (für Existenzprüfung & Hash). */
 function referenzierteDateien(n, t) {
   const liste = [];
-  for (const m of t.medien || []) if (m.datei) liste.push(m.datei);
+  for (const m of t.medien || []) { if (m.datei) liste.push(m.datei); if (Array.isArray(m.dateien)) liste.push(...m.dateien); }
   const a = t.antwort || {};
   if (a.typ === 'zuordnung') for (const l of a.links || []) { if (l.audio) liste.push(l.audio); if (l.bild) liste.push(l.bild); }
   if (a.typ === 'memory') {
@@ -119,7 +119,14 @@ function pruefe(n, t) {
   const typen = ['freitext', 'auswahl', 'schaetzung', 'zuordnung', 'memory', 'bilder', 'finalcode', 'deutung'];
   if (!typen.includes(a.typ)) fehler.push(`antwort.typ muss einer von ${typen.join('/')} sein`);
   const liste = (x) => (Array.isArray(x) ? x : x ? [x] : []);
-  if (['freitext', 'finalcode'].includes(a.typ) && !liste(a.richtig).length) fehler.push('antwort.richtig fehlt');
+  if (a.typ === 'freitext' && Array.isArray(a.felder)) {
+    for (const [i, f] of a.felder.entries()) {
+      if (!String(f?.name ?? '').trim()) fehler.push(`antwort.felder[${i}].name ist leer`);
+      if (!liste(f?.richtig).length) fehler.push(`antwort.felder[${i}].richtig fehlt`);
+    }
+    for (const [i, b] of (a.beinahe || []).entries())
+      if (!(Number.isInteger(b?.feld) && b.feld >= 1 && b.feld <= a.felder.length) || !String(b?.antwort ?? '').trim() || !String(b?.meldung ?? '').trim()) fehler.push(`antwort.beinahe[${i}] braucht feld (Nummer), antwort und meldung`);
+  } else if (['freitext', 'finalcode'].includes(a.typ) && !liste(a.richtig).length) fehler.push('antwort.richtig fehlt');
   if (a.typ === 'auswahl' && !(a.optionen || []).includes(a.richtig)) fehler.push('antwort.richtig muss genau einer der Optionen entsprechen');
   if (a.typ === 'schaetzung' && !(a.bereiche || []).includes(a.richtig)) fehler.push('antwort.richtig muss genau einem der Bereiche entsprechen');
   if (a.typ === 'zuordnung' && !(a.links || []).length) fehler.push('antwort.links fehlt');
@@ -240,8 +247,20 @@ async function baueTuer(n, t) {
       offen = true;
       break;
     case 'freitext':
-      oeffentlich = { typ: 'freitext', frage: a.frage || '' };
-      teile.push({ varianten: liste(a.richtig).map(antwortString.text), iter: ITER_TEXT });
+      if (Array.isArray(a.felder)) {
+        // Mehrere Felder (z. B. Künstler + Titel): jedes Feld ist ein eigener Teil
+        for (const f of a.felder) teile.push({ varianten: liste(f.richtig).map(antwortString.text), iter: ITER_TEXT });
+        // „Beinahe“-Antworten: nur als gesalzener Hash, damit sie nicht im Klartext stehen
+        const beinahe = (a.beinahe || []).map((b) => {
+          const salz = b64(zufall(16));
+          return { feld: b.feld - 1, salz, hash: createHash('sha256').update(salz + antwortString.text(b.antwort)).digest('hex'), meldung: b.meldung };
+        });
+        const teilRichtig = a.felder.map((f) => f.nurDiesesRichtig || '');
+        oeffentlich = { typ: 'freitext', frage: a.frage || '', felder: a.felder.map((f) => f.name), teilRichtig, beinahe: beinahe.length ? beinahe : undefined };
+      } else {
+        oeffentlich = { typ: 'freitext', frage: a.frage || '' };
+        teile.push({ varianten: liste(a.richtig).map(antwortString.text), iter: ITER_TEXT });
+      }
       break;
     case 'finalcode':
       oeffentlich = { typ: 'finalcode', frage: a.frage || '', hinweis: a.hinweis || '' };
@@ -310,12 +329,20 @@ async function baueTuer(n, t) {
     else if (m.typ === 'audio') medien.push({ typ: 'audio', src: dateiDataUrl(n, M(m.datei)), unterschrift: m.unterschrift || '' });
     else if (m.typ === 'video') medien.push({ typ: 'video', src: dateiDataUrl(n, M(m.datei)), unterschrift: m.unterschrift || '' });
     else if (m.typ === 'youtube') medien.push({ typ: 'youtube', id: m.id, start: m.start || 0, unterschrift: m.unterschrift || '' });
+    else if (m.typ === 'zoom' && Array.isArray(m.dateien)) {
+      // Eigene Ausschnitte (stärkster Zoom zuerst); nie hochskaliert, Metadaten entfernt
+      const stufen = [];
+      for (const d of m.dateien) stufen.push(await bildDataUrl(M(d), 1800, 88));
+      medien.push({ typ: 'zoom', stufen, eigene: true, unterschrift: m.unterschrift || '' });
+    }
     else if (m.typ === 'zoom') medien.push({ typ: 'zoom', stufen: await zoomStufen(M(m.datei), m.fokus, m.stufen), unterschrift: m.unterschrift || '' });
     else if (m.typ === 'hinweise') medien.push({ typ: 'hinweise', liste: m.liste, start: m.start === 0 ? 0 : 1, unterschrift: m.unterschrift || '' });
     else warnungen.push(`Tür ${n}: unbekannter Medientyp „${m.typ}“ wird ignoriert`);
   }
 
-  const falsch = Array.isArray(t.falschMeldungen) ? t.falschMeldungen.filter((x) => typeof x === 'string' && x.trim()) : [];
+  const falsch = (Array.isArray(t.falschMeldungen) ? t.falschMeldungen : [])
+    .map((x) => (typeof x === 'string' ? x : x && typeof x.text === 'string' ? (x.nurVorGanzemBild ? { text: x.text, vorGanz: true } : x.text) : ''))
+    .filter((x) => (typeof x === 'string' ? x.trim() : x.text.trim()));
   const aufgabe = { titel: t.titel, untertitel: t.untertitel || '', text: t.aufgabe, medien, antwort: oeffentlich, falsch: falsch.length ? falsch : undefined };
 
   // Lösung
@@ -383,6 +410,7 @@ function geheimnisse(n, t) {
   const a = t.antwort || {};
   const liste = (x) => (Array.isArray(x) ? x : x ? [x] : []);
   if (['freitext', 'finalcode'].includes(a.typ)) g.push(...liste(a.richtig));
+  if (a.typ === 'freitext' && Array.isArray(a.felder)) for (const f of a.felder) g.push(...liste(f?.richtig));
   if (a.typ === 'bilder') for (const b of a.bilder || []) for (const f of a.felder || []) g.push(...liste(b.antworten?.[f]));
   const l = t.loesung || {};
   if (l.text) g.push(l.text.slice(0, 40));

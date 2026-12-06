@@ -241,6 +241,17 @@ video { width: 100%; border: var(--rand); background: #000; }
 .zoom-rahmen img.rein { animation: rein .5s ease-out; }
 @keyframes rein { from { transform: scale(1.25); filter: blur(6px); } }
 .zoom-zaehler { position: absolute; top: 8px; left: 8px; font: 700 11px/1 var(--mono); background: var(--limette); border: 1.5px solid var(--tinte); padding: 4px 6px; }
+/* Zoom mit eigenen Ausschnitten: nie größer als Originalgröße, damit nichts pixelig wird */
+.zoom-eigen { justify-items: center; }
+.zoom-eigen .zoom-rahmen { width: fit-content; max-width: 100%; background: transparent; line-height: 0; }
+.zoom-eigen .zoom-rahmen img { width: auto; max-width: 100%; height: auto; max-height: 65vh; display: block; }
+.zoom-leiste { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.zoom-leiste:empty { display: none; }
+.zoom-vorschau { position: relative; width: 58px; height: 58px; padding: 0; border: 2px solid var(--tinte); background: var(--tinte); cursor: pointer; opacity: .65; }
+.zoom-vorschau img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.zoom-vorschau span { position: absolute; left: 2px; bottom: 2px; font: 700 10px/1 var(--mono); background: var(--limette); border: 1px solid var(--tinte); padding: 2px 4px; }
+.zoom-vorschau.aktiv { opacity: 1; outline: 3px solid var(--rot); outline-offset: 1px; }
+.antwort-freitext .feld + .feld { margin-top: 10px; }
 
 .hinweise ol { margin: 0 0 10px; padding: 0; list-style: none; counter-reset: h; display: grid; gap: 8px; }
 .hinweise li { counter-increment: h; position: relative; padding: 10px 12px 10px 48px; background: #fff; border: var(--rand); }
