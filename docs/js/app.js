@@ -1,5 +1,5 @@
-import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=3775a10c';
-import { baueMedien, baueAntwort, el } from './aufgaben.js?v=3775a10c';
+import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=266dda82';
+import { baueMedien, baueAntwort, el } from './aufgaben.js?v=266dda82';
 
 // ------------------------------------------------------------ Saalplan
 // Bewusst gemischte Reihenfolge; g = Format (b = breit, h = hoch, g = groß)
@@ -94,6 +94,20 @@ async function versucheLoesung(n, meta, antworten) {
   const loesung = JSON.parse(bytes2text(await entschluesseln(await aesSchluessel(xorAlle(schluessel)), blob)));
   loesungCache.set(n, loesung);
   return { ok: true, loesung };
+}
+
+/** Felder in beliebiger Reihenfolge: jede Eingabe dem Teil zuordnen, den sie öffnet (Teil 1 = erster Song usw.). */
+async function sortiereAntworten(meta, antworten) {
+  const rest = antworten.map((a, j) => j).filter((j) => antworten[j] != null);
+  const out = meta.teile.map(() => null);
+  for (const [i, teil] of meta.teile.entries()) {
+    for (const j of rest) {
+      if (await teilOeffnen(teil, antworten[j])) { out[i] = antworten[j]; rest.splice(rest.indexOf(j), 1); break; }
+    }
+  }
+  // Nicht passende Eingaben auf die freien Plätze legen (für „Beinahe“-Prüfungen)
+  for (const [i] of out.entries()) if (out[i] == null && rest.length) out[i] = antworten[rest.shift()];
+  return out;
 }
 
 /** Eigene Rückmeldungen bei Feldern: „Beinahe“-Antwort (per Hash) oder genau ein Feld richtig. */
@@ -238,6 +252,7 @@ async function oeffneTuer(n) {
       meldung.className = 'meldung pruefe';
       meldung.textContent = 'Prüfe …';
       antwort.sperren(true);
+      if (aufgabe.antwort.reihenfolgeEgal) antworten = await sortiereAntworten(meta, antworten);
       const r = await versucheLoesung(n, meta, antworten).catch(() => ({ ok: false, richtig: 0, gesamt: meta.teile.length }));
       antwort.sperren(false);
       if (r.ok) {

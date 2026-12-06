@@ -272,7 +272,7 @@ async function baueTuer(n, t) {
           return { feld: b.feld - 1, salz, hash: createHash('sha256').update(salz + antwortString.text(b.antwort)).digest('hex'), meldung: b.meldung };
         });
         const teilRichtig = a.felder.map((f) => f.nurDiesesRichtig || '');
-        oeffentlich = { typ: 'freitext', frage: a.frage || '', felder: a.felder.map((f) => f.name), teilRichtig, beinahe: beinahe.length ? beinahe : undefined };
+        oeffentlich = { typ: 'freitext', frage: a.frage || '', felder: a.felder.map((f) => f.name), teilRichtig, beinahe: beinahe.length ? beinahe : undefined, reihenfolgeEgal: a.reihenfolgeEgal ? true : undefined };
       } else {
         oeffentlich = { typ: 'freitext', frage: a.frage || '' };
         teile.push({ varianten: liste(a.richtig).map(antwortString.text), iter: ITER_TEXT });
