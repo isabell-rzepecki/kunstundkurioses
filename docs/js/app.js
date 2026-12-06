@@ -1,5 +1,5 @@
-import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=b0a50cb2';
-import { baueMedien, baueAntwort, el } from './aufgaben.js?v=b0a50cb2';
+import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=4d598eb3';
+import { baueMedien, baueAntwort, el } from './aufgaben.js?v=4d598eb3';
 
 // ------------------------------------------------------------ Saalplan
 // Bewusst gemischte Reihenfolge; g = Format (b = breit, h = hoch, g = groß)
@@ -12,6 +12,11 @@ const FARBEN = ['rot', 'tanne', 'pink', 'kobalt', 'limette', 'chrom', 'tinte', '
 const SPEICHER = 'kuk.fortschritt.v1';
 
 const $ = (s) => document.querySelector(s);
+
+// Immer nur ein Audio/Video gleichzeitig: Startet eins, pausieren alle anderen auf der Seite.
+document.addEventListener('play', (e) => {
+  for (const m of document.querySelectorAll('audio, video')) if (m !== e.target && !m.paused) m.pause();
+}, true);
 const raster = $('#raster');
 const fenster = $('#fenster');
 const inhalt = $('#fenster-inhalt');
