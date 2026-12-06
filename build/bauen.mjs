@@ -89,7 +89,23 @@ function ordnerInhalt(dir) {
 }
 
 function medienPfad(n, datei) {
-  return path.join(PRIV, 'medien', `tuer-${nn(n)}`, datei);
+  const genau = path.join(PRIV, 'medien', `tuer-${nn(n)}`, datei);
+  if (fs.existsSync(genau)) return genau;
+  // Nachsichtig suchen: Groß-/Kleinschreibung, doppelte Endung (bild.jpg.jpg), andere Bild-Endung (.jpeg/.png/…),
+  // Ordner „tuer-9“, „tuer09“ oder „tür-09“
+  const bildEndung = /\.(jpe?g|png|webp|jfif|heic|avif)$/i;
+  const kern = (x) => {
+    let k = x.toLowerCase().normalize('NFC').trim();
+    while (/\.[a-z0-9]{2,4}\.[a-z0-9]{2,4}$/.test(k) && bildEndung.test(k.replace(/\.[a-z0-9]{2,4}$/, ''))) k = k.replace(/\.[a-z0-9]{2,4}$/, '');
+    return bildEndung.test(k) ? k.replace(bildEndung, '.bild') : k;
+  };
+  const ziel = kern(datei);
+  const ordner = ordnerInhalt(path.join(PRIV, 'medien')).filter((o) => new RegExp(`^(tuer|tür|tuer )[-_ ]?0?${n}$`, 'i').test(o.normalize('NFC')));
+  for (const o of [`tuer-${nn(n)}`, ...ordner]) {
+    const treffer = ordnerInhalt(path.join(PRIV, 'medien', o)).find((x) => kern(x) === ziel);
+    if (treffer) return path.join(PRIV, 'medien', o, treffer);
+  }
+  return genau;
 }
 
 /** Alle Dateien sammeln, die eine Tür referenziert (für Existenzprüfung & Hash). */
