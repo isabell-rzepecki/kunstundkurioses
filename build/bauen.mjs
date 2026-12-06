@@ -77,11 +77,15 @@ function todoStellen(obj, pfad = '') {
   return out;
 }
 
+const maylaGewarnt = new Set();
 function maylaDatei(n) {
   const dir = path.join(PRIV, 'mayla');
   if (!fs.existsSync(dir)) return null;
-  const f = fs.readdirSync(dir).find((x) => new RegExp(`^mayla-${nn(n)}\\.(jpe?g|png|webp)$`, 'i').test(x));
-  return f ? path.join(dir, f) : null;
+  // Liegen mehrere Dateien da (z. B. alte .jpg und neue .png), gewinnt die zuletzt geänderte
+  const alle = fs.readdirSync(dir).filter((x) => new RegExp(`^mayla-${nn(n)}\\.(jpe?g|png|webp)$`, 'i').test(x))
+    .map((x) => path.join(dir, x)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs);
+  if (alle.length > 1 && !maylaGewarnt.has(n)) { maylaGewarnt.add(n); warnungen.push(`Tür ${n}: mehrere Mayla-Fotos gefunden (${alle.map((x) => path.basename(x)).join(', ')}) – verwendet wird das neueste: ${path.basename(alle[0])}`); }
+  return alle[0] || null;
 }
 
 function ordnerInhalt(dir) {
