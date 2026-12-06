@@ -120,6 +120,7 @@ Der Testmodus (`?datum=…`, `?reset`) funktioniert hier genauso wie am Rechner.
 | `schaetzung.json` | Schätzfrage | Zahlenbereiche zur Auswahl |
 | `zuordnung.json` | Zuordnung mit Audio | Hörschnipsel ↔ Genre, inkl. Köder |
 | `zuordnung_werke.json` | Zuordnung mit Bildern | Werk ↔ Stil, inkl. Köder |
+| (siehe Tür 8) | Zuordnung mit Beschreibungen | Hörschnipsel A–G ↔ lange Beschreibungen 1–7: `"beschreibungen": [ … ]` und je Schnipsel `"richtig": <Nummer der Beschreibung>`. Beides wird gemischt angezeigt. |
 | `memory.json` | Memory | Bildkarte ↔ Textkarte; optional mit Tönen (siehe unten) |
 | `bilder.json` | Mehrere Bilder | z. B. Tür 3: je Album + Band |
 | `zoom.json` | Zoom-Stufen | Bild Stück für Stück aufdecken |

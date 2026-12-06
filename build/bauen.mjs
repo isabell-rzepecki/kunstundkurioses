@@ -123,6 +123,10 @@ function pruefe(n, t) {
   if (a.typ === 'auswahl' && !(a.optionen || []).includes(a.richtig)) fehler.push('antwort.richtig muss genau einer der Optionen entsprechen');
   if (a.typ === 'schaetzung' && !(a.bereiche || []).includes(a.richtig)) fehler.push('antwort.richtig muss genau einem der Bereiche entsprechen');
   if (a.typ === 'zuordnung' && !(a.links || []).length) fehler.push('antwort.links fehlt');
+  if (a.typ === 'zuordnung' && Array.isArray(a.beschreibungen)) {
+    for (const [i, l] of (a.links || []).entries())
+      if (!(Number.isInteger(l.richtig) && l.richtig >= 1 && l.richtig <= a.beschreibungen.length)) fehler.push(`antwort.links[${i}].richtig muss eine Nummer von 1 bis ${a.beschreibungen.length} sein`);
+  }
   if (a.typ === 'memory' && (a.paare || []).length < 2) fehler.push('Memory braucht mindestens 2 Paare');
   if (a.typ === 'bilder') {
     for (const [i, b] of (a.bilder || []).entries())
@@ -191,7 +195,12 @@ function mp3OhneTags(buf) {
     start += 10 + size + footer;
   }
   if (ende - start > 128 && buf.toString('latin1', ende - 128, ende - 125) === 'TAG') ende -= 128;
-  return buf.subarray(start, ende);
+  // APEv2-Tag am Ende (manche Programme schreiben Titel dort hinein)
+  if (ende - start > 32 && buf.toString('latin1', ende - 32, ende - 24) === 'APETAGEX') {
+    const groesse = buf.readUInt32LE(ende - 20), mitKopf = buf.readUInt32LE(ende - 12) & 0x80000000;
+    ende -= groesse + (mitKopf ? 32 : 0);
+  }
+  return buf.subarray(start, Math.max(start, ende));
 }
 
 const MIME = { mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', ogg: 'audio/ogg', wav: 'audio/wav', mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime' };
@@ -247,17 +256,25 @@ async function baueTuer(n, t) {
       teile.push({ varianten: [antwortString.wahl(a.richtig)], iter: ITER_WAHL });
       break;
     case 'zuordnung': {
-      const rechts = mische([...new Set([...a.links.map((l) => l.richtig), ...(a.koeder || [])])]);
+      // Variante „Beschreibungen“: richtig = Nummer der Beschreibung; Schnipsel werden fest gemischt
+      const besch = Array.isArray(a.beschreibungen) ? a.beschreibungen : null;
+      const richtigText = (l) => (besch ? besch[l.richtig - 1] : l.richtig);
+      let quelle = a.links;
+      if (besch || a.linksMischen) {
+        const schluessel = (l) => createHash('sha256').update(`${n}|`).update(l.audio ? fs.readFileSync(M(l.audio)) : Buffer.from(String(l.bild || l.text))).digest('hex');
+        quelle = [...a.links].map((l) => [schluessel(l), l]).sort((x, y) => (x[0] < y[0] ? -1 : 1)).map((x) => x[1]);
+      }
+      const rechts = mische([...new Set([...quelle.map(richtigText), ...(a.koeder || [])])]);
       const links = [];
-      for (const l of a.links) {
+      for (const l of quelle) {
         links.push({
           text: l.text || '',
           audio: l.audio ? dateiDataUrl(n, M(l.audio)) : undefined,
           bild: l.bild ? await bildDataUrl(M(l.bild), 900) : undefined,
         });
-        teile.push({ varianten: [antwortString.wahl(l.richtig)], iter: ITER_WAHL });
+        teile.push({ varianten: [antwortString.wahl(richtigText(l))], iter: ITER_WAHL });
       }
-      oeffentlich = { typ: 'zuordnung', frage: a.frage || '', anleitung: a.anleitung || '', links, rechts };
+      oeffentlich = { typ: 'zuordnung', frage: a.frage || '', anleitung: a.anleitung || '', links, rechts, darstellung: besch ? 'beschreibungen' : undefined };
       break;
     }
     case 'memory': {
