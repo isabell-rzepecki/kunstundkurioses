@@ -1,5 +1,5 @@
-import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=a5b78070';
-import { baueMedien, baueAntwort, el, tonEntsperren } from './aufgaben.js?v=a5b78070';
+import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=72a3c809';
+import { baueMedien, baueAntwort, el, tonEntsperren } from './aufgaben.js?v=72a3c809';
 
 // ------------------------------------------------------------ Saalplan
 // Bewusst gemischte Reihenfolge; g = Format (b = breit, h = hoch, g = groß)
@@ -358,7 +358,8 @@ function zeigeLoesung(n, l, box, frisch, antworten = []) {
   if (l.link?.url && /^https?:\/\//.test(l.link.url)) {
     box.append(el('a', { class: 'knopf knopf-link', href: l.link.url, target: '_blank', rel: 'noopener noreferrer' }, `${l.link.text || 'Zum Nachlesen'} ↗`));
   }
-  if (frisch) setTimeout(() => box.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+  // Die Aufgabe ist jetzt eingeklappt (nur noch der Titel): ganz nach oben, damit Titel und Auflösungsbeginn zu sehen sind
+  if (frisch) setTimeout(() => fenster.scrollTo({ top: 0, behavior: 'smooth' }), 60);
 }
 
 // ------------------------------------------------------------ Leuchtkasten
