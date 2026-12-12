@@ -1,5 +1,5 @@
-import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=72a3c809';
-import { baueMedien, baueAntwort, el, tonEntsperren } from './aufgaben.js?v=72a3c809';
+import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=987f721a';
+import { baueMedien, baueAntwort, el, tonEntsperren } from './aufgaben.js?v=987f721a';
 
 // ------------------------------------------------------------ Saalplan
 // Bewusst gemischte Reihenfolge; g = Format (b = breit, h = hoch, g = groß)
@@ -449,10 +449,14 @@ function zeigeSicherung() {
 $('#sichern').addEventListener('click', zeigeSicherung);
 
 // ------------------------------------------------------------ Start
+/** Nur Testmodus: gelöste Türchen, Hinweise, Zoom-Stufen und Quiz-Fortschritt auf diesem Gerät löschen. */
+function allesZuruecksetzen() {
+  try { localStorage.removeItem(SPEICHER); Object.keys(localStorage).filter((k) => (k.startsWith('kuk.hinweise.') || k.startsWith('kuk.zoom.') || k.startsWith('kuk.quiz.'))).forEach((k) => localStorage.removeItem(k)); } catch {}
+  FORTSCHRITT = {};
+}
 async function start() {
   if (istLokal && params.has('reset')) {
-    try { localStorage.removeItem(SPEICHER); Object.keys(localStorage).filter((k) => (k.startsWith('kuk.hinweise.') || k.startsWith('kuk.zoom.') || k.startsWith('kuk.quiz.'))).forEach((k) => localStorage.removeItem(k)); } catch {}
-    FORTSCHRITT = {};
+    allesZuruecksetzen();
     // „reset“ aus der Adresse nehmen, damit Neuladen nicht erneut zurücksetzt
     params.delete('reset');
     history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params.toString() : '') + location.hash);
@@ -463,7 +467,15 @@ async function start() {
   if (INDEX.widmung) { const w = $('#widmung'); w.textContent = INDEX.widmung; w.hidden = false; }
   const heute = heuteBerlin();
   if (heute.test) {
-    document.body.prepend(el('div', { class: 'testmodus' }, `TESTMODUS · simuliertes Datum ${nn(heute.d)}.${nn(heute.m)}.${heute.y} · nur auf diesem Rechner sichtbar`));
+    const knopf = el('button', { type: 'button', class: 'testmodus-reset' }, 'Alles zurücksetzen');
+    knopf.addEventListener('click', () => {
+      if (!confirm('Alle gelösten Türchen, Hinweise und Fortschritte auf diesem Gerät zurücksetzen?')) return;
+      allesZuruecksetzen();
+      if (fenster.open) fenster.close();
+      baueRaster();
+      toast('Zurückgesetzt – alles wieder wie neu.');
+    });
+    document.body.prepend(el('div', { class: 'testmodus' }, `TESTMODUS · simuliertes Datum ${nn(heute.d)}.${nn(heute.m)}.${heute.y} · nur im Test sichtbar `, knopf));
   }
   baueRaster();
   if (uebernommen === -1) toast('Dieser Sicherungslink ist leider unvollständig. Bitte kopiere ihn nochmal komplett.');
