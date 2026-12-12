@@ -123,6 +123,7 @@ function referenzierteDateien(n, t) {
     for (const k of ['musik', 'hintergrund', 'aufdecken']) if (a[k]) liste.push(a[k]);
   }
   if (a.typ === 'bilder') for (const b of a.bilder || []) if (b.datei) liste.push(b.datei);
+  if (a.typ === 'quiz') for (const w of a.werke || []) if (w.bild) liste.push(w.bild);
   if (t.loesung?.geschenk?.bild) liste.push(t.loesung.geschenk.bild);
   if (t.loesung?.audio) liste.push(t.loesung.audio);
   for (const b of t.loesung?.bilder || []) if (b?.datei) liste.push(b.datei);
@@ -136,7 +137,7 @@ function pruefe(n, t) {
   for (const k of ['titel', 'aufgabe']) if (!String(t[k] ?? '').trim()) fehler.push(`${k} ist leer`);
   const a = t.antwort || {};
   if (n !== 24 && a.typ !== 'deutung' && !String(t.loesung?.text ?? '').trim()) fehler.push('loesung.text ist leer');
-  const typen = ['freitext', 'auswahl', 'schaetzung', 'zuordnung', 'memory', 'bilder', 'finalcode', 'deutung'];
+  const typen = ['freitext', 'auswahl', 'schaetzung', 'zuordnung', 'memory', 'bilder', 'finalcode', 'deutung', 'quiz'];
   if (!typen.includes(a.typ)) fehler.push(`antwort.typ muss einer von ${typen.join('/')} sein`);
   const liste = (x) => (Array.isArray(x) ? x : x ? [x] : []);
   if (a.typ === 'freitext' && Array.isArray(a.felder)) {
@@ -153,6 +154,13 @@ function pruefe(n, t) {
   if (a.typ === 'zuordnung' && Array.isArray(a.beschreibungen)) {
     for (const [i, l] of (a.links || []).entries())
       if (!(Number.isInteger(l.richtig) && l.richtig >= 1 && l.richtig <= a.beschreibungen.length)) fehler.push(`antwort.links[${i}].richtig muss eine Nummer von 1 bis ${a.beschreibungen.length} sein`);
+  }
+  if (a.typ === 'quiz') {
+    if (!(a.werke || []).length) fehler.push('antwort.werke fehlt');
+    for (const [i, w] of (a.werke || []).entries()) {
+      if (!w?.bild) fehler.push(`antwort.werke[${i}].bild fehlt`);
+      if (!(w?.optionen || []).includes(w?.richtig)) fehler.push(`antwort.werke[${i}].richtig muss genau einer der Optionen entsprechen`);
+    }
   }
   if (a.typ === 'memory' && (a.paare || []).length < 2) fehler.push('Memory braucht mindestens 2 Paare');
   if (a.typ === 'bilder') {
@@ -329,6 +337,17 @@ async function baueTuer(n, t) {
       const ton = {};
       for (const k of ['musik', 'hintergrund', 'aufdecken']) if (a[k]) ton[k] = dateiDataUrl(n, M(a[k]));
       oeffentlich = { typ: 'memory', frage: a.frage || '', bildReihenfolge: bilder.map((p) => p.bildId), karten: mische(karten), ton };
+      break;
+    }
+    case 'quiz': {
+      // Ein Werk nach dem anderen; jedes Werk ist ein eigener Teil, Optionen gemischt
+      const werke = [];
+      for (const w of a.werke) {
+        werke.push({ src: await bildDataUrl(M(w.bild), 1400), optionen: mische(w.optionen) });
+        teile.push({ varianten: [antwortString.wahl(w.richtig)], iter: ITER_WAHL });
+      }
+      const nurText = (x) => (Array.isArray(x) ? x.filter((s) => typeof s === 'string' && s.trim()) : []);
+      oeffentlich = { typ: 'quiz', frage: a.frage || '', werke, bestaetigung: nurText(a.bestaetigung), falsch: nurText(t.falschMeldungen) };
       break;
     }
     case 'bilder': {

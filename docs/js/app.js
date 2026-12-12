@@ -1,5 +1,5 @@
-import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=266dda82';
-import { baueMedien, baueAntwort, el } from './aufgaben.js?v=266dda82';
+import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=c092a179';
+import { baueMedien, baueAntwort, el } from './aufgaben.js?v=c092a179';
 
 // ------------------------------------------------------------ Saalplan
 // Bewusst gemischte Reihenfolge; g = Format (b = breit, h = hoch, g = groß)
@@ -295,10 +295,11 @@ function zeile(text) {
   text.split('\n').forEach((z, i) => {
     if (i) p.append(el('br'));
     let rest = z;
-    const muster = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/;
+    // [Text](https://…) wird zum Link, **Text** wird fett
+    const muster = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|\*\*([^*]+)\*\*/;
     let m;
     while ((m = rest.match(muster))) {
-      p.append(rest.slice(0, m.index), el('a', { href: m[2], target: '_blank', rel: 'noopener noreferrer' }, m[1]));
+      p.append(rest.slice(0, m.index), m[3] ? el('strong', {}, m[3]) : el('a', { href: m[2], target: '_blank', rel: 'noopener noreferrer' }, m[1]));
       rest = rest.slice(m.index + m[0].length);
     }
     p.append(rest);
@@ -448,7 +449,7 @@ $('#sichern').addEventListener('click', zeigeSicherung);
 // ------------------------------------------------------------ Start
 async function start() {
   if (istLokal && params.has('reset')) {
-    try { localStorage.removeItem(SPEICHER); Object.keys(localStorage).filter((k) => (k.startsWith('kuk.hinweise.') || k.startsWith('kuk.zoom.'))).forEach((k) => localStorage.removeItem(k)); } catch {}
+    try { localStorage.removeItem(SPEICHER); Object.keys(localStorage).filter((k) => (k.startsWith('kuk.hinweise.') || k.startsWith('kuk.zoom.') || k.startsWith('kuk.quiz.'))).forEach((k) => localStorage.removeItem(k)); } catch {}
     FORTSCHRITT = {};
   }
   const uebernommen = sicherungEinlesen();

@@ -437,3 +437,22 @@ video { width: 100%; border: var(--rand); background: #000; }
 .steckbrief { background: #fff; border: var(--rand); box-shadow: 3px 3px 0 var(--tinte); padding: 10px 12px 12px; }
 .steckbrief-name { font: 800 15px/1.2 var(--display); margin: 0 0 6px; padding-bottom: 6px; border-bottom: 2px dashed var(--tinte); }
 .steckbrief-text { margin: 0; font-size: 14px; line-height: 1.45; }
+
+/* Quiz: ein Werk nach dem anderen */
+.quiz-kopf { display: grid; gap: 6px; margin-bottom: 12px; }
+.quiz-stand { margin: 0; font: 700 12px/1 var(--mono); text-transform: uppercase; letter-spacing: .08em; }
+.quiz-balken { height: 10px; border: var(--rand); background: #fff; border-radius: 999px; overflow: hidden; }
+.quiz-balken span { display: block; height: 100%; width: 0; background: var(--limette); border-right: 1.5px solid var(--tinte); transition: width .5s ease; }
+.quiz-werk.rein { animation: einfliegen .45s cubic-bezier(.3, 1.4, .5, 1); }
+.quiz-bild { margin: 0 0 14px; text-align: center; }
+.quiz-bild img { display: inline-block; max-width: 100%; max-height: min(55vh, 520px); border: var(--rand); box-shadow: 4px 4px 0 var(--tinte); cursor: zoom-in; }
+.quiz-optionen .option { font-size: 15px; line-height: 1.3; }
+@media (max-width: 639px) { .quiz-bild img { max-height: 40vh; } .quiz-optionen { gap: 8px; } .quiz-optionen .option { min-height: 46px; } }
+.option.quiz-falsch { opacity: .4; text-decoration: line-through; box-shadow: none; transform: translate(2px, 2px); cursor: default; }
+.option.quiz-richtig { background: var(--limette); }
+.option.quiz-richtig .option-buchstabe { background: var(--tinte); color: var(--limette); }
+.option:disabled:not(.quiz-falsch):not(.quiz-richtig) { opacity: .7; }
+.quiz-meldung { min-height: 1.4em; margin: 14px 0 0; font-weight: 700; text-align: center; }
+.quiz-meldung.richtig { color: var(--tanne, #1f6b3a); }
+.quiz-meldung.falsch { color: var(--rot); }
+.quiz-meldung.wackeln { animation: wackeln .4s; }

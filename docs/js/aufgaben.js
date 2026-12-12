@@ -1,6 +1,6 @@
 // Wiederverwendbare Bausteine: Medien (Bild, Audio, Video, YouTube, Zoom, Hinweise)
 // und Antwort-Typen (Freitext, Auswahl, Schätzung, Zuordnung, Memory, Bilder, Finalcode).
-import { antwortString } from './kern.js?v=266dda82';
+import { antwortString } from './kern.js?v=c092a179';
 
 export function el(tag, attrs = {}, ...kinder) {
   const e = document.createElement(tag);
@@ -258,6 +258,71 @@ export function baueAntwort(def, { teilPruefen, absenden, zeigeGross }) {
       form.append(liste);
       hinweisLeer = 'Bitte gib allen Feldern einen Titel.';
       sammeln = () => (felder.some((f) => !f.value.trim()) ? null : felder.map((f) => f.value.trim()));
+      break;
+    }
+    case 'quiz': {
+      // Ein Werk nach dem anderen: Antippen prüft sofort; Fortschritt bleibt auf dem Gerät gespeichert.
+      knopf.hidden = true;
+      const n = def.werke.length;
+      const schluessel = 'kuk.quiz.' + Array.from(def.werke.map((w) => w.optionen.join('|')).join('#')).reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36);
+      let gespeichert = [];
+      try { gespeichert = JSON.parse(localStorage.getItem(schluessel) || '[]'); } catch { /* egal */ }
+      const antworten = def.werke.map((_, i) => (typeof gespeichert[i] === 'string' ? gespeichert[i] : null));
+      const zufall = (l) => l[Math.floor(Math.random() * l.length)];
+      const stand = el('p', { class: 'quiz-stand' });
+      const balken = el('div', { class: 'quiz-balken' }, el('span'));
+      const buehne = el('div', { class: 'quiz-werk' });
+      const meldung = el('p', { class: 'quiz-meldung', role: 'status', 'aria-live': 'polite' });
+      form.append(el('div', { class: 'quiz-kopf' }, stand, balken), buehne, meldung);
+      let pruefe = false;
+      const zeige = async (i) => {
+        if (i >= n) { absenden(antworten); return; }
+        stand.textContent = `Werk ${i + 1} von ${n}`;
+        balken.firstChild.style.width = `${(i / n) * 100}%`;
+        const w = def.werke[i];
+        const img = el('img', { src: w.src, alt: `Werk ${i + 1}` });
+        img.addEventListener('click', () => zeigeGross(w.src));
+        const liste = el('div', { class: 'optionen quiz-optionen' });
+        w.optionen.forEach((o, j) => {
+          const b = el('button', { type: 'button', class: 'option' }, el('span', { class: 'option-buchstabe' }, String.fromCharCode(65 + j)), el('span', {}, o));
+          b.addEventListener('click', async () => {
+            if (pruefe || b.classList.contains('quiz-falsch')) return;
+            pruefe = true;
+            const s = antwortString.wahl(o);
+            const ok = await teilPruefen(i, s).catch(() => null);
+            if (ok) {
+              antworten[i] = s;
+              try { localStorage.setItem(schluessel, JSON.stringify(antworten)); } catch { /* egal */ }
+              b.classList.add('quiz-richtig');
+              liste.querySelectorAll('.option').forEach((x) => { x.disabled = true; });
+              balken.firstChild.style.width = `${((i + 1) / n) * 100}%`;
+              meldung.className = 'quiz-meldung richtig';
+              meldung.textContent = i < n - 1 ? zufall(def.bestaetigung?.length ? def.bestaetigung : ['Richtig!']) : 'Richtig!';
+              meldung.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+              setTimeout(() => { pruefe = false; meldung.textContent = ''; meldung.className = 'quiz-meldung'; zeige(i + 1); }, i < n - 1 ? 1600 : 900);
+            } else {
+              b.classList.add('quiz-falsch');
+              b.disabled = true;
+              meldung.className = 'quiz-meldung falsch';
+              void meldung.offsetWidth; meldung.classList.add('wackeln');
+              meldung.textContent = zufall(def.falsch?.length ? def.falsch : ['Leider falsch. Nochmal!']);
+              meldung.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+              pruefe = false;
+            }
+          });
+          liste.append(b);
+        });
+        buehne.replaceChildren(el('figure', { class: 'quiz-bild' }, img), liste);
+        buehne.classList.remove('rein'); void buehne.offsetWidth; buehne.classList.add('rein');
+        if (i > 0 && antworten[i - 1]) stand.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      };
+      // Mit gespeichertem Fortschritt beim ersten noch offenen Werk weitermachen
+      (async () => {
+        let i = 0;
+        while (i < n && antworten[i] && await teilPruefen(i, antworten[i]).catch(() => null)) i++;
+        for (let j = i; j < n; j++) antworten[j] = null;
+        zeige(i);
+      })();
       break;
     }
     case 'memory': {
