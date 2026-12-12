@@ -1,6 +1,6 @@
 // Wiederverwendbare Bausteine: Medien (Bild, Audio, Video, YouTube, Zoom, Hinweise)
 // und Antwort-Typen (Freitext, Auswahl, Schätzung, Zuordnung, Memory, Bilder, Finalcode).
-import { antwortString } from './kern.js?v=7bf6ada1';
+import { antwortString } from './kern.js?v=a5b78070';
 
 export function el(tag, attrs = {}, ...kinder) {
   const e = document.createElement(tag);
@@ -278,6 +278,8 @@ export function baueAntwort(def, { teilPruefen, absenden, zeigeGross }) {
       form.addEventListener('click', () => ton.starten(), true);
       form.addEventListener('touchend', () => ton.starten(), { passive: true });
       form.append(el('div', { class: 'quiz-kopf' }, el('div', { class: 'quiz-zeile' }, stand, ton.knopf), balken), buehne, meldung);
+      // Wurde der Ton beim Antippen des Türchens schon entsperrt, startet die Musik gleich beim Öffnen
+      if (tonBereit()) setTimeout(() => ton.starten(), 300);
       let pruefe = false;
       const zeige = async (i) => {
         if (i >= n) { ton.beenden(); absenden(antworten); return; }
@@ -480,16 +482,25 @@ export function baueAntwort(def, { teilPruefen, absenden, zeigeGross }) {
 
 // ------------------------------------------------------------ Gemeinsamer Audio-Kontext
 // iPhone: Ton auch bei Stummschalter (Safari ab 16.4) und „Entsperren“ mit einem stillen Klang beim ersten Antippen.
-function tonKontext(ctx, setze) {
+// Ein gemeinsamer Kontext für die ganze Seite: Er wird schon beim Antippen des Türchens entsperrt,
+// damit Musik sofort beim Öffnen starten darf.
+let geteilterKontext = null;
+export function tonEntsperren() {
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* egal */ }
-  if (!ctx) {
+  if (!geteilterKontext) {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
-    ctx = new AC(); setze(ctx);
-    try { const s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 1, 22050); s.connect(ctx.destination); s.start(0); } catch { /* egal */ }
+    geteilterKontext = new AC();
+    try { const s = geteilterKontext.createBufferSource(); s.buffer = geteilterKontext.createBuffer(1, 1, 22050); s.connect(geteilterKontext.destination); s.start(0); } catch { /* egal */ }
   }
-  if (ctx.state === 'suspended' || ctx.state === 'interrupted') ctx.resume().catch(() => {});
-  return ctx;
+  if (geteilterKontext.state === 'suspended' || geteilterKontext.state === 'interrupted') geteilterKontext.resume().catch(() => {});
+  return geteilterKontext;
+}
+const tonBereit = () => geteilterKontext?.state === 'running';
+function tonKontext(ctx, setze) {
+  const c = tonEntsperren();
+  if (c && ctx !== c) setze(c);
+  return c;
 }
 
 // ------------------------------------------------------------ Memory-Töne
@@ -581,7 +592,7 @@ function memoryTon(dateien, wurzel) {
     if (an && gestartet) hintergrundAn(); else hintergrundAus();
   });
   // Fenster zu → alles verstummt
-  document.getElementById('fenster')?.addEventListener('close', () => { beendet = true; hintergrundAus(); ctx?.close?.(); }, { once: true });
+  document.getElementById('fenster')?.addEventListener('close', () => { beendet = true; hintergrundAus(); }, { once: true });
 
   return {
     knopf,
@@ -678,7 +689,7 @@ function quizTon(dateien, wurzel) {
     beschriften();
     if (an) { gestartet = true; musikAn(); } else musikStopp(false);
   });
-  document.getElementById('fenster')?.addEventListener('close', () => { beendet = true; musikStopp(false); setTimeout(() => ctx?.close?.(), 400); }, { once: true });
+  document.getElementById('fenster')?.addEventListener('close', () => { beendet = true; musikStopp(false); }, { once: true });
   return {
     knopf,
     starten() { if (gestartet) return; gestartet = true; kontext(); musikAn(); },

@@ -1,5 +1,5 @@
-import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=7bf6ada1';
-import { baueMedien, baueAntwort, el } from './aufgaben.js?v=7bf6ada1';
+import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=a5b78070';
+import { baueMedien, baueAntwort, el, tonEntsperren } from './aufgaben.js?v=a5b78070';
 
 // ------------------------------------------------------------ Saalplan
 // Bewusst gemischte Reihenfolge; g = Format (b = breit, h = hoch, g = groß)
@@ -189,6 +189,7 @@ function klickTuer(n) {
     return;
   }
   if (z === 'klemmt') { toast('Dieses Türchen klemmt noch ein bisschen. Schau später nochmal vorbei!'); return; }
+  tonEntsperren(); // iPhone: Ton nur direkt beim Antippen freischaltbar – so darf das Türchen gleich Musik spielen
   oeffneTuer(n);
 }
 
