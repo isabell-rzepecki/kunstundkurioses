@@ -1,5 +1,5 @@
-import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=37131ffc';
-import { baueMedien, baueAntwort, el } from './aufgaben.js?v=37131ffc';
+import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=7bf6ada1';
+import { baueMedien, baueAntwort, el } from './aufgaben.js?v=7bf6ada1';
 
 // ------------------------------------------------------------ Saalplan
 // Bewusst gemischte Reihenfolge; g = Format (b = breit, h = hoch, g = groß)
@@ -451,6 +451,9 @@ async function start() {
   if (istLokal && params.has('reset')) {
     try { localStorage.removeItem(SPEICHER); Object.keys(localStorage).filter((k) => (k.startsWith('kuk.hinweise.') || k.startsWith('kuk.zoom.') || k.startsWith('kuk.quiz.'))).forEach((k) => localStorage.removeItem(k)); } catch {}
     FORTSCHRITT = {};
+    // „reset“ aus der Adresse nehmen, damit Neuladen nicht erneut zurücksetzt
+    params.delete('reset');
+    history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params.toString() : '') + location.hash);
   }
   const uebernommen = sicherungEinlesen();
   try { INDEX = await holeJson('data/index.json'); } catch { /* noch nichts gebaut */ }

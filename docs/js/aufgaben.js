@@ -1,6 +1,6 @@
 // Wiederverwendbare Bausteine: Medien (Bild, Audio, Video, YouTube, Zoom, Hinweise)
 // und Antwort-Typen (Freitext, Auswahl, Schätzung, Zuordnung, Memory, Bilder, Finalcode).
-import { antwortString } from './kern.js?v=37131ffc';
+import { antwortString } from './kern.js?v=7bf6ada1';
 
 export function el(tag, attrs = {}, ...kinder) {
   const e = document.createElement(tag);
@@ -274,7 +274,9 @@ export function baueAntwort(def, { teilPruefen, absenden, zeigeGross }) {
       const buehne = el('div', { class: 'quiz-werk' });
       const meldung = el('p', { class: 'quiz-meldung', role: 'status', 'aria-live': 'polite' });
       const ton = quizTon(def.ton || {}, form);
-      form.addEventListener('pointerdown', () => ton.starten());
+      // iPhone: Ton darf nur direkt in einem Antipp-Ereignis starten (nicht bei pointerdown, nicht nach await)
+      form.addEventListener('click', () => ton.starten(), true);
+      form.addEventListener('touchend', () => ton.starten(), { passive: true });
       form.append(el('div', { class: 'quiz-kopf' }, el('div', { class: 'quiz-zeile' }, stand, ton.knopf), balken), buehne, meldung);
       let pruefe = false;
       const zeige = async (i) => {
@@ -290,6 +292,7 @@ export function baueAntwort(def, { teilPruefen, absenden, zeigeGross }) {
           b.addEventListener('click', async () => {
             if (pruefe || b.classList.contains('quiz-falsch')) return;
             pruefe = true;
+            ton.starten();
             const s = antwortString.wahl(o);
             const ok = await teilPruefen(i, s).catch(() => null);
             if (ok) {
@@ -475,6 +478,20 @@ export function baueAntwort(def, { teilPruefen, absenden, zeigeGross }) {
   };
 }
 
+// ------------------------------------------------------------ Gemeinsamer Audio-Kontext
+// iPhone: Ton auch bei Stummschalter (Safari ab 16.4) und „Entsperren“ mit einem stillen Klang beim ersten Antippen.
+function tonKontext(ctx, setze) {
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* egal */ }
+  if (!ctx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    ctx = new AC(); setze(ctx);
+    try { const s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 1, 22050); s.connect(ctx.destination); s.start(0); } catch { /* egal */ }
+  }
+  if (ctx.state === 'suspended' || ctx.state === 'interrupted') ctx.resume().catch(() => {});
+  return ctx;
+}
+
 // ------------------------------------------------------------ Memory-Töne
 // Aufdeck-Geräusch und Schnurren werden im Browser erzeugt (keine Datei nötig);
 // eigene Dateien (musik / hintergrund / aufdecken) ersetzen bzw. ergänzen sie.
@@ -483,11 +500,7 @@ function memoryTon(dateien, wurzel) {
   let an = true;
   try { an = localStorage.getItem(TON_SPEICHER) !== 'aus'; } catch { /* egal */ }
   let ctx = null, gestartet = false, schnurrer = null, beendet = false;
-  const kontext = () => {
-    if (!ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) ctx = new AC(); }
-    if (ctx?.state === 'suspended') ctx.resume();
-    return ctx;
-  };
+  const kontext = () => tonKontext(ctx, (c) => { ctx = c; });
   const datei = (src, lautst) => {
     if (!src) return null;
     const a = el('audio', { src, loop: '', preload: 'auto' });
@@ -586,11 +599,7 @@ function quizTon(dateien, wurzel) {
   let an = true;
   try { an = localStorage.getItem(TON_SPEICHER) !== 'aus'; } catch { /* egal */ }
   let ctx = null, gestartet = false, beendet = false, musikSynth = null;
-  const kontext = () => {
-    if (!ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) ctx = new AC(); }
-    if (ctx?.state === 'suspended') ctx.resume();
-    return ctx;
-  };
+  const kontext = () => tonKontext(ctx, (c) => { ctx = c; });
   const musikDatei = dateien.musik ? el('audio', { src: dateien.musik, loop: '', preload: 'auto', hidden: true }) : null;
   if (musikDatei) { musikDatei.volume = 0.35; wurzel.append(musikDatei); }
   const spieleDatei = (src, v) => { const a = new Audio(src); a.volume = v; a.play().catch(() => {}); };
