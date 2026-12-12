@@ -123,7 +123,7 @@ function referenzierteDateien(n, t) {
     for (const k of ['musik', 'hintergrund', 'aufdecken']) if (a[k]) liste.push(a[k]);
   }
   if (a.typ === 'bilder') for (const b of a.bilder || []) if (b.datei) liste.push(b.datei);
-  if (a.typ === 'quiz') for (const w of a.werke || []) if (w.bild) liste.push(w.bild);
+  if (a.typ === 'quiz') { for (const w of a.werke || []) if (w.bild) liste.push(w.bild); for (const k of ['musik', 'tonRichtig', 'tonFalsch']) if (a[k]) liste.push(a[k]); }
   if (t.loesung?.geschenk?.bild) liste.push(t.loesung.geschenk.bild);
   if (t.loesung?.audio) liste.push(t.loesung.audio);
   for (const b of t.loesung?.bilder || []) if (b?.datei) liste.push(b.datei);
@@ -347,7 +347,9 @@ async function baueTuer(n, t) {
         teile.push({ varianten: [antwortString.wahl(w.richtig)], iter: ITER_WAHL });
       }
       const nurText = (x) => (Array.isArray(x) ? x.filter((s) => typeof s === 'string' && s.trim()) : []);
-      oeffentlich = { typ: 'quiz', frage: a.frage || '', werke, bestaetigung: nurText(a.bestaetigung), falsch: nurText(t.falschMeldungen) };
+      const ton = {};
+      for (const k of ['musik', 'tonRichtig', 'tonFalsch']) if (a[k]) ton[k] = dateiDataUrl(n, M(a[k]));
+      oeffentlich = { typ: 'quiz', frage: a.frage || '', werke, bestaetigung: nurText(a.bestaetigung), falsch: nurText(t.falschMeldungen), ton };
       break;
     }
     case 'bilder': {

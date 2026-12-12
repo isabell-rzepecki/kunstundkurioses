@@ -27,7 +27,7 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; overflow-x: hidden; overflow-x: clip; }
 body {
   margin: 0;
   background-color: var(--papier);
@@ -211,7 +211,8 @@ main { max-width: 1180px; margin: 0 auto; padding: 8px var(--gutter) 24px; }
 
 .exponat-kopf { margin-bottom: 14px; }
 .exponat-nr { display: inline-block; margin: 0 0 8px; font: 700 11px/1 var(--mono); text-transform: uppercase; letter-spacing: .14em; background: var(--tinte); color: var(--limette); padding: 5px 8px; }
-.exponat-kopf h2 { margin: 0; font: 800 clamp(24px, 7vw, 38px)/1.05 var(--display); letter-spacing: -.02em; text-wrap: balance; }
+.exponat-kopf h2 { margin: 0; font: 800 clamp(24px, 7vw, 38px)/1.05 var(--display); letter-spacing: -.02em; text-wrap: balance; overflow-wrap: break-word; hyphens: auto; -webkit-hyphens: auto; }
+#fenster-inhalt { overflow-wrap: break-word; }
 .exponat-unter { margin: 6px 0 0; font-style: italic; }
 .text p { margin: 0 0 .75em; white-space: pre-line; }
 .text p:last-child { margin-bottom: 0; }
@@ -456,3 +457,4 @@ video { width: 100%; border: var(--rand); background: #000; }
 .quiz-meldung.richtig { color: var(--tanne, #1f6b3a); }
 .quiz-meldung.falsch { color: var(--rot); }
 .quiz-meldung.wackeln { animation: wackeln .4s; }
+.quiz-zeile { display: flex; align-items: center; justify-content: space-between; gap: 10px; }

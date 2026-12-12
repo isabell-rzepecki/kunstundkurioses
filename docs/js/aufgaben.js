@@ -1,6 +1,6 @@
 // Wiederverwendbare Bausteine: Medien (Bild, Audio, Video, YouTube, Zoom, Hinweise)
 // und Antwort-Typen (Freitext, Auswahl, Schätzung, Zuordnung, Memory, Bilder, Finalcode).
-import { antwortString } from './kern.js?v=c092a179';
+import { antwortString } from './kern.js?v=37131ffc';
 
 export function el(tag, attrs = {}, ...kinder) {
   const e = document.createElement(tag);
@@ -273,10 +273,12 @@ export function baueAntwort(def, { teilPruefen, absenden, zeigeGross }) {
       const balken = el('div', { class: 'quiz-balken' }, el('span'));
       const buehne = el('div', { class: 'quiz-werk' });
       const meldung = el('p', { class: 'quiz-meldung', role: 'status', 'aria-live': 'polite' });
-      form.append(el('div', { class: 'quiz-kopf' }, stand, balken), buehne, meldung);
+      const ton = quizTon(def.ton || {}, form);
+      form.addEventListener('pointerdown', () => ton.starten());
+      form.append(el('div', { class: 'quiz-kopf' }, el('div', { class: 'quiz-zeile' }, stand, ton.knopf), balken), buehne, meldung);
       let pruefe = false;
       const zeige = async (i) => {
-        if (i >= n) { absenden(antworten); return; }
+        if (i >= n) { ton.beenden(); absenden(antworten); return; }
         stand.textContent = `Werk ${i + 1} von ${n}`;
         balken.firstChild.style.width = `${(i / n) * 100}%`;
         const w = def.werke[i];
@@ -294,6 +296,7 @@ export function baueAntwort(def, { teilPruefen, absenden, zeigeGross }) {
               antworten[i] = s;
               try { localStorage.setItem(schluessel, JSON.stringify(antworten)); } catch { /* egal */ }
               b.classList.add('quiz-richtig');
+              ton.richtig();
               liste.querySelectorAll('.option').forEach((x) => { x.disabled = true; });
               balken.firstChild.style.width = `${((i + 1) / n) * 100}%`;
               meldung.className = 'quiz-meldung richtig';
@@ -302,6 +305,7 @@ export function baueAntwort(def, { teilPruefen, absenden, zeigeGross }) {
               setTimeout(() => { pruefe = false; meldung.textContent = ''; meldung.className = 'quiz-meldung'; zeige(i + 1); }, i < n - 1 ? 1600 : 900);
             } else {
               b.classList.add('quiz-falsch');
+              ton.falsch();
               b.disabled = true;
               meldung.className = 'quiz-meldung falsch';
               void meldung.offsetWidth; meldung.classList.add('wackeln');
@@ -572,5 +576,104 @@ function memoryTon(dateien, wurzel) {
     aufdecken: () => klack(1),
     zudecken: () => klack(0.45),
     beenden() { beendet = true; setTimeout(() => hintergrundAus(true), 1200); },
+  };
+}
+
+// ------------------------------------------------------------ Quiz-Töne
+// Richtig-Gong, Falsch-Summer und leise, geheimnisvolle Museumsmusik – alles im Browser erzeugt.
+// Eigene Dateien (musik / tonRichtig / tonFalsch) ersetzen die erzeugten Klänge.
+function quizTon(dateien, wurzel) {
+  let an = true;
+  try { an = localStorage.getItem(TON_SPEICHER) !== 'aus'; } catch { /* egal */ }
+  let ctx = null, gestartet = false, beendet = false, musikSynth = null;
+  const kontext = () => {
+    if (!ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) ctx = new AC(); }
+    if (ctx?.state === 'suspended') ctx.resume();
+    return ctx;
+  };
+  const musikDatei = dateien.musik ? el('audio', { src: dateien.musik, loop: '', preload: 'auto', hidden: true }) : null;
+  if (musikDatei) { musikDatei.volume = 0.35; wurzel.append(musikDatei); }
+  const spieleDatei = (src, v) => { const a = new Audio(src); a.volume = v; a.play().catch(() => {}); };
+
+  function note(c, ziel, f, t, dauer, typ = 'sine', laut = 0.2, attack = 0.01) {
+    const o = c.createOscillator(); o.type = typ; o.frequency.setValueAtTime(f, t);
+    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(laut, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + dauer);
+    o.connect(g).connect(ziel); o.start(t); o.stop(t + dauer + 0.05);
+  }
+  function richtig() {
+    if (!an) return;
+    if (dateien.tonRichtig) return spieleDatei(dateien.tonRichtig, 0.8);
+    const c = kontext(); if (!c) return;
+    const t = c.currentTime;
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => { note(c, c.destination, f, t + i * 0.09, 0.9 - i * 0.1, 'triangle', 0.22); note(c, c.destination, f * 2, t + i * 0.09, 0.5, 'sine', 0.05); });
+  }
+  function falsch() {
+    if (!an) return;
+    if (dateien.tonFalsch) return spieleDatei(dateien.tonFalsch, 0.8);
+    const c = kontext(); if (!c) return;
+    const t = c.currentTime;
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900; lp.connect(c.destination);
+    [[233, 0], [185, 0.22]].forEach(([f, d]) => { note(c, lp, f, t + d, 0.32, 'sawtooth', 0.22, 0.015); note(c, lp, f * 1.01, t + d, 0.32, 'square', 0.08, 0.015); });
+  }
+  // Geheimnisvolle Museumsmusik: langsame Moll-Flächen mit Hall, dazu vereinzelte Glockentöne
+  function musikStart() {
+    const c = kontext(); if (!c || musikSynth) return;
+    const gesamt = c.createGain(); gesamt.gain.setValueAtTime(0.0001, c.currentTime); gesamt.gain.exponentialRampToValueAtTime(0.5, c.currentTime + 3);
+    const hall = c.createDelay(1.5); hall.delayTime.value = 0.43;
+    const rueck = c.createGain(); rueck.gain.value = 0.45;
+    const hallFilter = c.createBiquadFilter(); hallFilter.type = 'lowpass'; hallFilter.frequency.value = 1800;
+    hall.connect(hallFilter).connect(rueck).connect(hall); hallFilter.connect(gesamt);
+    const trocken = c.createGain(); trocken.gain.value = 0.7; trocken.connect(gesamt); trocken.connect(hall);
+    gesamt.connect(c.destination);
+    const hz = (m) => 440 * 2 ** ((m - 69) / 12);
+    const akkorde = [[50, 57, 60, 65], [46, 53, 57, 62], [43, 50, 53, 58], [45, 52, 55, 61]]; // Dm, B♭, Gm, A
+    const glocken = [74, 77, 79, 81, 84, 86];
+    let schritt = 0, naechste = c.currentTime + 0.1;
+    const takt = 6.4;
+    const planen = () => {
+      if (!musikSynth) return;
+      while (naechste < c.currentTime + 2 * takt) {
+        const ak = akkorde[schritt % akkorde.length];
+        for (const m of ak) {
+          for (const verstimmt of [-4, 4]) {
+            const o = c.createOscillator(); o.type = m < 48 ? 'triangle' : 'sine'; o.frequency.value = hz(m); o.detune.value = verstimmt;
+            const g = c.createGain(); g.gain.setValueAtTime(0.0001, naechste); g.gain.exponentialRampToValueAtTime(0.035, naechste + 2.2); g.gain.setValueAtTime(0.035, naechste + takt - 1.6); g.gain.exponentialRampToValueAtTime(0.0001, naechste + takt + 0.8);
+            o.connect(g).connect(trocken); o.start(naechste); o.stop(naechste + takt + 1);
+          }
+        }
+        for (let k = 0; k < 2; k++) if (Math.random() < 0.75) note(c, trocken, hz(glocken[Math.floor(Math.random() * glocken.length)]), naechste + 0.8 + k * 2.6 + Math.random() * 1.2, 2.4, 'sine', 0.05, 0.005);
+        naechste += takt; schritt++;
+      }
+    };
+    musikSynth = { gesamt, uhr: setInterval(planen, 1000) };
+    planen();
+  }
+  function musikStopp(sanft) {
+    if (musikDatei) {
+      if (!sanft) musikDatei.pause();
+      else { const v0 = musikDatei.volume, t0 = performance.now(); const s = () => { const f = 1 - (performance.now() - t0) / 1500; if (f <= 0) { musikDatei.pause(); musikDatei.volume = v0; } else { musikDatei.volume = v0 * f; requestAnimationFrame(s); } }; requestAnimationFrame(s); }
+    }
+    if (!musikSynth || !ctx) return;
+    const m = musikSynth; musikSynth = null; clearInterval(m.uhr);
+    const t = ctx.currentTime; m.gesamt.gain.cancelScheduledValues(t); m.gesamt.gain.setValueAtTime(Math.max(m.gesamt.gain.value, 0.0001), t); m.gesamt.gain.exponentialRampToValueAtTime(0.0001, t + (sanft ? 1.5 : 0.2));
+    setTimeout(() => m.gesamt.disconnect(), sanft ? 1700 : 300);
+  }
+  const musikAn = () => { if (!an || beendet) return; if (musikDatei) musikDatei.play().catch(() => {}); else musikStart(); };
+
+  const knopf = el('button', { type: 'button', class: 'ton-knopf', 'aria-pressed': String(an) });
+  const beschriften = () => { knopf.textContent = an ? '🔊 Ton an' : '🔇 Ton aus'; knopf.setAttribute('aria-pressed', String(an)); };
+  beschriften();
+  knopf.addEventListener('click', () => {
+    an = !an;
+    try { localStorage.setItem(TON_SPEICHER, an ? 'an' : 'aus'); } catch { /* egal */ }
+    beschriften();
+    if (an) { gestartet = true; musikAn(); } else musikStopp(false);
+  });
+  document.getElementById('fenster')?.addEventListener('close', () => { beendet = true; musikStopp(false); setTimeout(() => ctx?.close?.(), 400); }, { once: true });
+  return {
+    knopf,
+    starten() { if (gestartet) return; gestartet = true; kontext(); musikAn(); },
+    richtig, falsch,
+    beenden() { beendet = true; setTimeout(() => musikStopp(true), 1000); },
   };
 }
