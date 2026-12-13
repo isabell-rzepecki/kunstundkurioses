@@ -479,3 +479,7 @@ video { width: 100%; border: var(--rand); background: #000; }
 .waerme-lauwarm { color: #b8650a; } .waerme-lauwarm::before { content: '🌤️'; }
 .waerme-eiskalt { color: var(--kobalt); } .waerme-eiskalt::before { content: '🧊'; }
 .ton-knopf-kopf { margin-top: 10px; }
+.regler-pruefen { justify-self: center; margin-top: 4px; }
+.waerme-gut { color: var(--tanne); } .waerme-gut::before { content: '👍'; }
+.regler-geloest { background: #f1fbe0; }
+.regler-waerme.regler-neu { animation: einfliegen .35s cubic-bezier(.3, 1.5, .5, 1); }

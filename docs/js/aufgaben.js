@@ -1,6 +1,6 @@
 // Wiederverwendbare Bausteine: Medien (Bild, Audio, Video, YouTube, Zoom, Hinweise)
 // und Antwort-Typen (Freitext, Auswahl, Schätzung, Zuordnung, Memory, Bilder, Finalcode).
-import { antwortString } from './kern.js?v=696dbe44';
+import { antwortString } from './kern.js?v=018b724f';
 
 export function el(tag, attrs = {}, ...kinder) {
   const e = document.createElement(tag);
@@ -110,7 +110,7 @@ function hinweise(liste, start = 1, knopfText = '') {
 }
 
 // ------------------------------------------------------------------ Antworten
-export function baueAntwort(def, { teilPruefen, absenden, zeigeGross }) {
+export function baueAntwort(def, { teilPruefen, teilExtra, absenden, zeigeGross }) {
   const form = el('form', { class: `antwort antwort-${def.typ}`, autocomplete: 'off' });
   if (def.frage) form.append(el('p', { class: 'antwort-frage' }, def.frage));
   const knopf = el('button', { class: 'knopf knopf-haupt', type: 'submit' }, def.typ === 'finalcode' ? 'Code einlösen' : def.typ === 'deutung' ? 'Abschicken & vergleichen' : 'Prüfen');
@@ -262,60 +262,76 @@ export function baueAntwort(def, { teilPruefen, absenden, zeigeGross }) {
       break;
     }
     case 'regler': {
-      // Schätzfragen mit Schieberegler und Plus/Minus. Die Wärme-Anzeige erscheint sofort beim Verstellen;
-      // stehen alle auf „Volltreffer“, wird automatisch abgegeben.
+      // Schätzfragen mit Schieberegler und Plus/Minus; jede Frage hat ihren eigenen Prüfen-Knopf.
+      // Im Zielbereich: „Gut geschätzt!“ bzw. „Volltreffer!“ bei der exakten Zahl – die exakte Zahl steht dann in Klammern.
+      // Sind alle Fragen gelöst, geht es automatisch zur Auflösung.
       knopf.hidden = true;
       const kurzHash = async (salz, s) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salz + s))), (x) => x.toString(16).padStart(2, '0')).join('').slice(0, 10);
-      const STUFEN = { treffer: 'Volltreffer!', heiss: 'Heiß, aber noch nicht ganz.', lauwarm: 'Lauwarm.', eiskalt: 'Eiskalt.' };
-      let abgegeben = false, autoTimer = null;
+      const zahl = (v) => Number(v).toLocaleString('de-DE');
+      let abgegeben = false;
       const zeilen = def.fragen.map((f, i) => {
         const wert = el('output', { class: 'regler-wert' });
         const regler = el('input', { type: 'range', class: 'regler', min: f.min, max: f.max, step: f.schritt, value: f.start, 'aria-label': f.frage });
         const waerme = el('p', { class: 'regler-waerme', role: 'status', 'aria-live': 'polite' });
-        const z = { f, regler, waerme, stufe: null, bewegt: false, zaehler: 0 };
-        const zeigen = () => { wert.textContent = Number(regler.value).toLocaleString('de-DE') + (f.einheit ? ` ${f.einheit}` : ''); };
-        const bewerten = async () => {
-          const nr = ++z.zaehler;
-          const h = await kurzHash(f.salz, antwortString.wahl(String(Number(regler.value))));
-          if (nr !== z.zaehler) return; // inzwischen weitergeschoben
-          z.stufe = f.treffer?.includes(h) ? 'treffer' : f.heiss.includes(h) ? 'heiss' : f.lauwarm.includes(h) ? 'lauwarm' : 'eiskalt';
-          waerme.className = `regler-waerme waerme-${z.stufe}`;
-          waerme.textContent = STUFEN[z.stufe];
-          pruefeAlle();
-        };
-        const aendern = () => { z.bewegt = true; zeigen(); bewerten(); };
+        const pruefKnopf = el('button', { type: 'button', class: 'knopf knopf-klein regler-pruefen' }, 'Prüfen');
+        const z = { f, regler, waerme, geloest: false };
+        const zeigen = () => { wert.textContent = zahl(regler.value) + (f.einheit ? ` ${f.einheit}` : ''); };
+        const aendern = () => { if (z.geloest) return; zeigen(); waerme.textContent = ''; waerme.className = 'regler-waerme'; };
         regler.addEventListener('input', aendern);
+        const schritte = [];
         const schrittKnopf = (richtung, zeichen, name) => {
           const b = el('button', { type: 'button', class: 'regler-schritt', 'aria-label': name }, zeichen);
           let timer = null, wdh = null;
-          const tick = () => { regler.value = String(Math.min(f.max, Math.max(f.min, Number(regler.value) + richtung * f.schritt))); aendern(); };
+          const tick = () => { if (z.geloest) return; regler.value = String(Math.min(f.max, Math.max(f.min, Number(regler.value) + richtung * f.schritt))); aendern(); };
           const stopp = () => { clearTimeout(timer); clearInterval(wdh); timer = wdh = null; };
           // Gedrückt halten = schnell weiterzählen
           b.addEventListener('pointerdown', (e) => { e.preventDefault(); tick(); timer = setTimeout(() => { wdh = setInterval(tick, 70); }, 400); });
           for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, stopp);
           b.addEventListener('click', (e) => { if (e.detail === 0) tick(); }); // Tastatur
+          schritte.push(b);
           return b;
         };
+        pruefKnopf.addEventListener('click', async () => {
+          if (z.geloest) return;
+          pruefKnopf.disabled = true; pruefKnopf.textContent = 'Prüfe …';
+          const v = Number(regler.value);
+          const s = antwortString.wahl(String(v));
+          const k = await teilPruefen(i, s).catch(() => null);
+          let stufe, text;
+          if (k) {
+            const exakt = await teilExtra?.(i, k).catch(() => null);
+            const genau = exakt != null && Number(exakt) === v;
+            stufe = genau ? 'treffer' : 'gut';
+            text = genau ? `Volltreffer! (exakt: ${zahl(exakt)})` : `Gut geschätzt, das zählt! (exakt: ${exakt != null ? zahl(exakt) : '?'})`;
+            z.geloest = true; z.antwort = s;
+            regler.disabled = true; schritte.forEach((x) => { x.disabled = true; });
+            pruefKnopf.hidden = true;
+            z.karte.classList.add('regler-geloest');
+          } else {
+            const h = await kurzHash(f.salz, s);
+            stufe = f.heiss.includes(h) ? 'heiss' : f.lauwarm.includes(h) ? 'lauwarm' : 'eiskalt';
+            text = { heiss: 'Heiß, aber noch nicht ganz.', lauwarm: 'Lauwarm.', eiskalt: 'Eiskalt.' }[stufe];
+            pruefKnopf.disabled = false; pruefKnopf.textContent = 'Prüfen';
+          }
+          waerme.className = `regler-waerme waerme-${stufe}`;
+          void waerme.offsetWidth; waerme.classList.add('regler-neu');
+          waerme.textContent = text;
+          if (!abgegeben && zeilen.every((x) => x.geloest)) {
+            abgegeben = true;
+            setTimeout(() => absenden(zeilen.map((x) => x.antwort)), 1400);
+          }
+        });
         zeigen();
         z.karte = el('div', { class: 'regler-karte' },
           el('p', { class: 'regler-frage' }, el('span', { class: 'regler-nr' }, String(i + 1)), f.frage),
           wert,
           el('div', { class: 'regler-zeile' }, schrittKnopf(-1, '−', 'kleiner'), regler, schrittKnopf(1, '+', 'größer')),
-          el('div', { class: 'regler-skala' }, el('span', {}, Number(f.min).toLocaleString('de-DE')), el('span', {}, Number(f.max).toLocaleString('de-DE'))),
+          el('div', { class: 'regler-skala' }, el('span', {}, zahl(f.min)), el('span', {}, zahl(f.max))),
+          pruefKnopf,
           waerme);
         return z;
       });
-      // Alle drei im Ziel → kurz stehen lassen (nicht beim schnellen Durchschieben), dann automatisch abgeben
-      function pruefeAlle() {
-        clearTimeout(autoTimer);
-        if (abgegeben || !zeilen.every((z) => z.stufe === 'treffer')) return;
-        autoTimer = setTimeout(() => {
-          if (abgegeben || !zeilen.every((z) => z.stufe === 'treffer')) return;
-          abgegeben = true;
-          absenden(zeilen.map((z) => antwortString.wahl(String(Number(z.regler.value)))));
-        }, 700);
-      }
-      form.append(el('p', { class: 'antwort-klein regler-tipp' }, 'Die Anzeige unter jedem Regler verrät dir sofort, wie nah du dran bist.'), ...zeilen.map((z) => z.karte));
+      form.append(...zeilen.map((z) => z.karte));
       rueckmeldung = async () => { abgegeben = false; };
       break;
     }

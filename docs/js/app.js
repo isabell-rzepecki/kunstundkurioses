@@ -1,5 +1,5 @@
-import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=696dbe44';
-import { baueMedien, baueAntwort, el, tonEntsperren, hintergrundMusik } from './aufgaben.js?v=696dbe44';
+import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=018b724f';
+import { baueMedien, baueAntwort, el, tonEntsperren, hintergrundMusik } from './aufgaben.js?v=018b724f';
 
 // ------------------------------------------------------------ Saalplan
 // Bewusst gemischte Reihenfolge; g = Format (b = breit, h = hoch, g = groß)
@@ -249,6 +249,7 @@ async function oeffneTuer(n) {
   const meldung = el('p', { class: 'meldung', role: 'status', 'aria-live': 'polite' });
   const antwort = baueAntwort(aufgabe.antwort, {
     teilPruefen: (i, s) => teilOeffnen(meta.teile[i], s),
+    teilExtra: async (i, k) => (meta.teile[i]?.extra && k ? bytes2text(await entschluesseln(await aesSchluessel(k), unb64(meta.teile[i].extra))) : null),
     zeigeGross,
     absenden: async (antworten) => {
       meldung.className = 'meldung pruefe';
