@@ -510,5 +510,8 @@ video { width: 100%; border: var(--rand); background: #000; }
 .linien-person.aktiv, .linien-marotte.aktiv { background: #ffd400; transform: translate(-1px, -1px); box-shadow: 4px 4px 0 var(--tinte); }
 .linien-person.verbunden, .linien-marotte.verbunden { background: color-mix(in srgb, var(--farbe) 14%, #fff); }
 .linien-fertig .linien-person, .linien-fertig .linien-marotte { cursor: default; }
+.linien-person.fest, .linien-marotte.fest { cursor: default; position: relative; }
+.linien-feld .fest::after { content: '🔒'; position: absolute; top: -10px; right: 8px; width: 26px; height: 26px; display: grid; place-items: center; font-size: 13px; background: var(--limette); border: 2px solid var(--tinte); border-radius: 50%; z-index: 3; }
+.linien-fertig .fest::after { content: '✓'; font-weight: 700; }
 .knopf-haupt:disabled { opacity: .45; cursor: not-allowed; }
 .loesung-titel { font-size: 1.35rem; text-align: center; margin: 4px 0 14px; }

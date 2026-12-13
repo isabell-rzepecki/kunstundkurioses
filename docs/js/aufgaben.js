@@ -1,6 +1,6 @@
 // Wiederverwendbare Bausteine: Medien (Bild, Audio, Video, YouTube, Zoom, Hinweise)
 // und Antwort-Typen (Freitext, Auswahl, Schätzung, Zuordnung, Memory, Bilder, Finalcode).
-import { antwortString } from './kern.js?v=aa4bd479';
+import { antwortString } from './kern.js?v=e6806ff6';
 
 export function el(tag, attrs = {}, ...kinder) {
   const e = document.createElement(tag);
@@ -235,6 +235,9 @@ export function baueAntwort(def, { teilPruefen, teilExtra, absenden, zeigeGross 
       const FARBEN = ['#e4572e', '#2e86ab', '#7a9e1f', '#a23b72', '#f2a541', '#3c6e71', '#c1121f', '#6a4c93', '#1b998b'];
       const N = def.personen.length;
       const verb = new Array(N).fill(null); // Person i → Marotten-ID
+      const fest = new Array(N).fill(false);
+      let pruefStand = []; // Person i: Linie als richtig bestätigt → eingeloggt
+      const speicher = 'kuk.linien.' + Array.from(def.marotten.map((m) => m.text).join('|')).reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36);
       let aktiv = null; // { seite: 'p' | 'm', id }
       let fertig = false;
       const svg = document.createElementNS(NS, 'svg');
@@ -266,6 +269,8 @@ export function baueAntwort(def, { teilPruefen, teilExtra, absenden, zeigeGross 
       }
       const tippe = (seite, id) => {
         if (fertig || form.classList.contains('gesperrt')) return;
+        // Eingeloggte (richtige) Linien bleiben fest
+        if (seite === 'p' ? fest[id] : fest.some((f, k) => f && verb[k] === id)) return;
         if (aktiv && aktiv.seite !== seite) {
           const p = seite === 'p' ? id : aktiv.id;
           const m = seite === 'm' ? id : aktiv.id;
@@ -286,12 +291,14 @@ export function baueAntwort(def, { teilPruefen, teilExtra, absenden, zeigeGross 
           b.style.setProperty('--farbe', f || 'transparent');
           b.classList.toggle('verbunden', !!verb[i]);
           b.classList.toggle('aktiv', aktiv?.seite === 'p' && aktiv.id === i);
+          b.classList.toggle('fest', fest[i]);
         });
         for (const [id, b] of mKnoepfe) {
           const i = verb.indexOf(id);
           b.style.setProperty('--farbe', i >= 0 ? FARBEN[i % FARBEN.length] : 'transparent');
           b.classList.toggle('verbunden', i >= 0);
           b.classList.toggle('aktiv', aktiv?.seite === 'm' && aktiv.id === id);
+          b.classList.toggle('fest', i >= 0 && fest[i]);
         }
         const box = feld.getBoundingClientRect();
         svg.setAttribute('viewBox', `0 0 ${box.width} ${box.height}`);
@@ -310,12 +317,16 @@ export function baueAntwort(def, { teilPruefen, teilExtra, absenden, zeigeGross 
           }
           const l = document.createElementNS(NS, 'line');
           l.setAttribute('x1', x1); l.setAttribute('y1', y1); l.setAttribute('x2', x2); l.setAttribute('y2', y2);
-          l.setAttribute('stroke', farbe); l.setAttribute('stroke-width', '3'); l.setAttribute('stroke-linecap', 'round');
+          l.setAttribute('stroke', farbe); l.setAttribute('stroke-width', fest[i] && !fertig ? '4' : '3'); l.setAttribute('stroke-linecap', 'round');
+          if (!fest[i] && !fertig && id === pruefStand[i]) l.setAttribute('stroke-dasharray', '6 6');
           svg.append(l);
         });
         const zahl = verb.filter(Boolean).length;
         if (!fertig) {
-          status.textContent = zahl === N ? 'Alle Linien gezogen – jetzt prüfen!' : `${zahl} von ${N} Linien gezogen`;
+          const ok = fest.filter(Boolean).length;
+          status.textContent = ok && zahl === N && form.classList.contains('geprueft') && verb.some((id, k) => !fest[k] && id === pruefStand[k])
+            ? `🔒 ${ok} von ${N} sitzen. Die gestrichelten Linien stimmen noch nicht – tipp sie an und verbinde neu.`
+            : (zahl === N ? 'Alle Linien gezogen – jetzt prüfen!' : `${zahl} von ${N} Linien gezogen`) + (ok ? ` · ${ok} sitzen schon 🔒` : '');
           knopf.disabled = zahl < N;
         }
       };
@@ -324,12 +335,31 @@ export function baueAntwort(def, { teilPruefen, teilExtra, absenden, zeigeGross 
       feld.querySelectorAll('img').forEach((img) => img.addEventListener('load', zeichne));
       form.append(el('p', { class: 'antwort-klein' }, 'Tipp auf ein Porträt, um es groß anzusehen.'), status, feld);
       hinweisLeer = 'Bitte verbinde zuerst alle Namen mit einem Spleen.';
-      sammeln = () => (verb.some((x) => !x) ? null : [antwortString.wahl(verb.join('-'))]);
+      sammeln = () => (verb.some((x) => !x) ? null : verb.map((id) => antwortString.wahl(id)));
+      // Nach dem Prüfen: richtige Linien einloggen (gespeichert), falsche bleiben zum Umsortieren stehen
+      rueckmeldung = async (r) => {
+        (r.treffer || []).forEach((t, i) => { if (t) fest[i] = true; });
+        form.classList.add('geprueft'); pruefStand = [...verb];
+        try { localStorage.setItem(speicher, JSON.stringify(verb.map((id, i) => (fest[i] ? id : null)))); } catch { /* egal */ }
+        zeichne();
+      };
+      // Eingeloggte Linien vom letzten Mal wiederherstellen (nur, was wirklich noch stimmt)
+      (async () => {
+        let alt = null;
+        try { alt = JSON.parse(localStorage.getItem(speicher) || 'null'); } catch { /* egal */ }
+        if (!Array.isArray(alt)) return;
+        for (const [i, id] of alt.entries()) {
+          if (i >= N || !id || fertig || !mKnoepfe.has(id)) continue;
+          if (await teilPruefen(i, antwortString.wahl(id))) { for (let k = 0; k < N; k++) if (verb[k] === id) verb[k] = null; verb[i] = id; fest[i] = true; }
+        }
+        if (fest.some(Boolean)) form.classList.add('geprueft');
+        zeichne();
+      })();
       nachSperren = () => { if (!fertig) knopf.disabled = verb.some((x) => !x); };
       zeigeGeloest = (antworten) => {
-        const ids = String(antworten?.[0] || '').match(/m\d+/g) || [];
+        const ids = (antworten || []).join(' ').match(/m\d+/g) || [];
         ids.forEach((id, i) => { if (i < N) verb[i] = id; });
-        fertig = true; aktiv = null;
+        fertig = true; aktiv = null; fest.fill(true);
         form.classList.add('linien-fertig');
         knopf.remove(); hinweis.remove(); status.remove();
         zeichne();

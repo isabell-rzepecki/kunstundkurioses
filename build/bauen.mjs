@@ -421,7 +421,8 @@ async function baueTuer(n, t) {
       }
       const personen = [];
       for (const p of a.paare) personen.push({ name: p.name, bild: await bildDataUrl(p.bild ? M(p.bild) : portraetDatei(n, p.name), 900, 80) });
-      teile.push({ varianten: [antwortString.wahl(ids.join('-'))], iter: ITER_CODE });
+      // Ein Teil pro Person: so kann die Seite richtige Linien einzeln erkennen und festhalten
+      for (const id of ids) teile.push({ varianten: [antwortString.wahl(id)], iter: ITER_WAHL });
       oeffentlich = { typ: 'linien', frage: a.frage || '', personen, marotten: anzeige.map((i) => ({ id: ids[i], text: a.paare[i].marotte })) };
       break;
     }
@@ -584,7 +585,7 @@ async function main() {
     const h = createHash('sha256').update(BUILD_VERSION).update(roh);
     // Türen mit Funktionen, die ältere Bauprogramme ignoriert haben, sicher neu bauen
     if (t.antwort?.typ === 'zuordnung' && Array.isArray(t.antwort.beschreibungen)) h.update('beschreibungen-v1');
-    if (t.antwort?.typ === 'linien') h.update('linien-v2'); // größere Porträts
+    if (t.antwort?.typ === 'linien') h.update('linien-v3'); // größere Porträts
     for (const f of [...referenzierteDateien(n, t), maylaDatei(n)].filter(Boolean)) h.update(f).update(fs.readFileSync(f));
     const hash = h.digest('hex').slice(0, 12);
     if (!NEU && cache[n] === hash && veroeffentlicht) { zeilen.push([n, 'gleich', []]); continue; }
