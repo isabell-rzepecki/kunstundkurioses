@@ -1,6 +1,6 @@
 // Wiederverwendbare Bausteine: Medien (Bild, Audio, Video, YouTube, Zoom, Hinweise)
 // und Antwort-Typen (Freitext, Auswahl, Schätzung, Zuordnung, Memory, Bilder, Finalcode).
-import { antwortString } from './kern.js?v=987f721a';
+import { antwortString } from './kern.js?v=c70af935';
 
 export function el(tag, attrs = {}, ...kinder) {
   const e = document.createElement(tag);
@@ -115,6 +115,7 @@ export function baueAntwort(def, { teilPruefen, absenden, zeigeGross }) {
   if (def.frage) form.append(el('p', { class: 'antwort-frage' }, def.frage));
   const knopf = el('button', { class: 'knopf knopf-haupt', type: 'submit' }, def.typ === 'finalcode' ? 'Code einlösen' : def.typ === 'deutung' ? 'Abschicken & vergleichen' : 'Prüfen');
   let sammeln = () => [];
+  let rueckmeldung = null; // optional: eigene Rückmeldung pro Teil nach falscher Abgabe
   let hinweisLeer = 'Bitte gib zuerst eine Antwort ein.';
   const hinweis = el('p', { class: 'antwort-hinweis', role: 'status' });
 
@@ -258,6 +259,53 @@ export function baueAntwort(def, { teilPruefen, absenden, zeigeGross }) {
       form.append(liste);
       hinweisLeer = 'Bitte gib allen Feldern einen Titel.';
       sammeln = () => (felder.some((f) => !f.value.trim()) ? null : felder.map((f) => f.value.trim()));
+      break;
+    }
+    case 'regler': {
+      // Schätzfragen mit Schieberegler und Plus/Minus; nach dem Prüfen Wärme-Anzeige pro Frage
+      const zeilen = def.fragen.map((f, i) => {
+        const wert = el('output', { class: 'regler-wert' });
+        const regler = el('input', { type: 'range', class: 'regler', min: f.min, max: f.max, step: f.schritt, value: f.start, 'aria-label': f.frage });
+        const waerme = el('p', { class: 'regler-waerme', role: 'status', 'aria-live': 'polite' });
+        const zeigen = () => { wert.textContent = Number(regler.value).toLocaleString('de-DE') + (f.einheit ? ` ${f.einheit}` : ''); };
+        const aendern = () => { zeigen(); waerme.textContent = ''; waerme.className = 'regler-waerme'; };
+        regler.addEventListener('input', aendern);
+        const schrittKnopf = (richtung, zeichen, name) => {
+          const b = el('button', { type: 'button', class: 'regler-schritt', 'aria-label': name }, zeichen);
+          let timer = null, wdh = null;
+          const tick = () => { regler.value = String(Math.min(f.max, Math.max(f.min, Number(regler.value) + richtung * f.schritt))); aendern(); };
+          const stopp = () => { clearTimeout(timer); clearInterval(wdh); timer = wdh = null; };
+          // Gedrückt halten = schnell weiterzählen
+          b.addEventListener('pointerdown', (e) => { e.preventDefault(); tick(); timer = setTimeout(() => { wdh = setInterval(tick, 70); }, 400); });
+          for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, stopp);
+          b.addEventListener('click', (e) => { if (e.detail === 0) tick(); }); // Tastatur
+          return b;
+        };
+        zeigen();
+        const karte = el('div', { class: 'regler-karte' },
+          el('p', { class: 'regler-frage' }, el('span', { class: 'regler-nr' }, String(i + 1)), f.frage),
+          wert,
+          el('div', { class: 'regler-zeile' }, schrittKnopf(-1, '−', 'kleiner'), regler, schrittKnopf(1, '+', 'größer')),
+          el('div', { class: 'regler-skala' }, el('span', {}, Number(f.min).toLocaleString('de-DE')), el('span', {}, Number(f.max).toLocaleString('de-DE'))),
+          waerme);
+        return { f, regler, waerme, karte };
+      });
+      form.append(...zeilen.map((z) => z.karte));
+      knopf.textContent = 'Schätzung abgeben';
+      sammeln = () => zeilen.map((z) => antwortString.wahl(String(Number(z.regler.value))));
+      rueckmeldung = async (r, antworten) => {
+        for (const [i, z] of zeilen.entries()) {
+          let stufe = 'eiskalt', text = 'Eiskalt.';
+          if (r.treffer?.[i]) { stufe = 'treffer'; text = 'Volltreffer!'; }
+          else {
+            const h = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(z.f.salz + antworten[i]))), (x) => x.toString(16).padStart(2, '0')).join('').slice(0, 10);
+            if (z.f.heiss.includes(h)) { stufe = 'heiss'; text = 'Heiß, aber noch nicht ganz.'; }
+            else if (z.f.lauwarm.includes(h)) { stufe = 'lauwarm'; text = 'Lauwarm.'; }
+          }
+          z.waerme.className = `regler-waerme waerme-${stufe}`;
+          z.waerme.textContent = text;
+        }
+      };
       break;
     }
     case 'quiz': {
@@ -476,6 +524,7 @@ export function baueAntwort(def, { teilPruefen, absenden, zeigeGross }) {
   });
   return {
     el: form,
+    rueckmeldung: (...x) => rueckmeldung?.(...x),
     sperren(an) { form.querySelectorAll('button, input, select, textarea').forEach((x) => { x.disabled = an; }); form.classList.toggle('gesperrt', an); },
   };
 }

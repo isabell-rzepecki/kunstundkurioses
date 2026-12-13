@@ -137,7 +137,7 @@ function pruefe(n, t) {
   for (const k of ['titel', 'aufgabe']) if (!String(t[k] ?? '').trim()) fehler.push(`${k} ist leer`);
   const a = t.antwort || {};
   if (n !== 24 && a.typ !== 'deutung' && !String(t.loesung?.text ?? '').trim()) fehler.push('loesung.text ist leer');
-  const typen = ['freitext', 'auswahl', 'schaetzung', 'zuordnung', 'memory', 'bilder', 'finalcode', 'deutung', 'quiz'];
+  const typen = ['freitext', 'auswahl', 'schaetzung', 'zuordnung', 'memory', 'bilder', 'finalcode', 'deutung', 'quiz', 'regler'];
   if (!typen.includes(a.typ)) fehler.push(`antwort.typ muss einer von ${typen.join('/')} sein`);
   const liste = (x) => (Array.isArray(x) ? x : x ? [x] : []);
   if (a.typ === 'freitext' && Array.isArray(a.felder)) {
@@ -154,6 +154,15 @@ function pruefe(n, t) {
   if (a.typ === 'zuordnung' && Array.isArray(a.beschreibungen)) {
     for (const [i, l] of (a.links || []).entries())
       if (!(Number.isInteger(l.richtig) && l.richtig >= 1 && l.richtig <= a.beschreibungen.length)) fehler.push(`antwort.links[${i}].richtig muss eine Nummer von 1 bis ${a.beschreibungen.length} sein`);
+  }
+  if (a.typ === 'regler') {
+    if (!(a.fragen || []).length) fehler.push('antwort.fragen fehlt');
+    for (const [i, f] of (a.fragen || []).entries()) {
+      const zahlen = [f?.min, f?.max, f?.richtigVon, f?.richtigBis];
+      if (!String(f?.frage ?? '').trim()) fehler.push(`antwort.fragen[${i}].frage ist leer`);
+      if (!zahlen.every(Number.isInteger)) fehler.push(`antwort.fragen[${i}]: min, max, richtigVon, richtigBis müssen ganze Zahlen sein`);
+      else if (!(f.min <= f.richtigVon && f.richtigVon <= f.richtigBis && f.richtigBis <= f.max)) fehler.push(`antwort.fragen[${i}]: es muss gelten min ≤ richtigVon ≤ richtigBis ≤ max`);
+    }
   }
   if (a.typ === 'quiz') {
     if (!(a.werke || []).length) fehler.push('antwort.werke fehlt');
@@ -337,6 +346,26 @@ async function baueTuer(n, t) {
       const ton = {};
       for (const k of ['musik', 'hintergrund', 'aufdecken']) if (a[k]) ton[k] = dateiDataUrl(n, M(a[k]));
       oeffentlich = { typ: 'memory', frage: a.frage || '', bildReihenfolge: bilder.map((p) => p.bildId), karten: mische(karten), ton };
+      break;
+    }
+    case 'regler': {
+      // Jede Frage ist ein Teil; richtig ist jeder Wert im Zielbereich.
+      // Wärme-Stufen nur als gesalzene, gemischte Kurz-Hashes – die Zahlen selbst stehen nirgends.
+      const fragen = [];
+      for (const f of a.fragen) {
+        teile.push({ varianten: Array.from({ length: f.richtigBis - f.richtigVon + 1 }, (_, k) => antwortString.wahl(String(f.richtigVon + k))), iter: ITER_TEXT });
+        const mitte = (f.richtigVon + f.richtigBis) / 2, tol = Math.max((f.richtigBis - f.richtigVon) / 2, 0.5);
+        const salz = b64(zufall(16));
+        const h = (v) => createHash('sha256').update(salz + antwortString.wahl(String(v))).digest('hex').slice(0, 10);
+        const heiss = [], lauwarm = [];
+        for (let v = f.min; v <= f.max; v++) {
+          if (v >= f.richtigVon && v <= f.richtigBis) continue;
+          const d = Math.abs(v - mitte);
+          if (d <= 2 * tol) heiss.push(h(v)); else if (d <= 4 * tol) lauwarm.push(h(v));
+        }
+        fragen.push({ frage: f.frage, min: f.min, max: f.max, start: Number.isInteger(f.start) ? f.start : Math.round((f.min + f.max) / 2), schritt: f.schritt || 1, einheit: f.einheit || '', salz, heiss: mische(heiss), lauwarm: mische(lauwarm) });
+      }
+      oeffentlich = { typ: 'regler', frage: a.frage || '', fragen };
       break;
     }
     case 'quiz': {

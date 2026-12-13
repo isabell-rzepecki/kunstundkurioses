@@ -459,3 +459,22 @@ video { width: 100%; border: var(--rand); background: #000; }
 .quiz-meldung.falsch { color: var(--rot); }
 .quiz-meldung.wackeln { animation: wackeln .4s; }
 .quiz-zeile { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+
+/* Schätzfragen mit Schieberegler */
+.antwort-regler { display: grid; gap: 14px; }
+.regler-karte { background: #fff; border: var(--rand); box-shadow: 3px 3px 0 var(--tinte); padding: 12px 14px 10px; display: grid; gap: 6px; }
+.regler-frage { margin: 0; font-weight: 700; display: flex; gap: 10px; align-items: flex-start; }
+.regler-nr { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--pink); border: 1.5px solid var(--tinte); font: 800 13px/1 var(--display); }
+.regler-wert { justify-self: center; font: 800 30px/1.1 var(--display); letter-spacing: -.01em; }
+.regler-zeile { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 10px; align-items: center; }
+.regler-schritt { width: 44px; height: 44px; border-radius: 50%; border: var(--rand); background: var(--limette); font: 800 22px/1 var(--display); cursor: pointer; box-shadow: 2px 2px 0 var(--tinte); touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+.regler-schritt:active { transform: translate(2px, 2px); box-shadow: none; }
+.regler { width: 100%; min-width: 0; height: 32px; accent-color: var(--kobalt); margin: 0; }
+.regler-skala { display: flex; justify-content: space-between; font: 400 11px/1 var(--mono); padding: 0 54px; opacity: .7; }
+.regler-waerme { margin: 2px 0 0; min-height: 1.3em; text-align: center; font-weight: 800; }
+.regler-waerme:empty { display: none; }
+.regler-waerme::before { margin-right: 6px; }
+.waerme-treffer { color: var(--tanne); } .waerme-treffer::before { content: '🎯'; }
+.waerme-heiss { color: var(--rot); } .waerme-heiss::before { content: '🔥'; }
+.waerme-lauwarm { color: #b8650a; } .waerme-lauwarm::before { content: '🌤️'; }
+.waerme-eiskalt { color: var(--kobalt); } .waerme-eiskalt::before { content: '🧊'; }

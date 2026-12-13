@@ -1,5 +1,5 @@
-import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=987f721a';
-import { baueMedien, baueAntwort, el, tonEntsperren } from './aufgaben.js?v=987f721a';
+import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=c70af935';
+import { baueMedien, baueAntwort, el, tonEntsperren } from './aufgaben.js?v=c70af935';
 
 // ------------------------------------------------------------ Saalplan
 // Bewusst gemischte Reihenfolge; g = Format (b = breit, h = hoch, g = groß)
@@ -269,6 +269,7 @@ async function oeffneTuer(n) {
       } else {
         meldung.className = 'meldung falsch wackeln';
         const besonders = await besondereMeldung(aufgabe.antwort, antworten, r);
+        await antwort.rueckmeldung(r, antworten);
         // Sätze mit „nurVorGanzemBild“ nur, solange beim Zoom noch nicht das ganze Bild zu sehen ist
         const zoomOffen = !!aufgabeBox.querySelector('.zoom:not([data-ganz])');
         let saetze = (aufgabe.falsch?.length ? aufgabe.falsch : FALSCH).filter((x) => typeof x === 'string' || zoomOffen);
@@ -277,7 +278,7 @@ async function oeffneTuer(n) {
         const satz = typeof gewaehlt === 'string' ? gewaehlt : gewaehlt.text;
         // {x} = Anzahl richtig, {y} = Anzahl gesamt – sonst wird „X von Y richtig.“ vorangestellt
         meldung.textContent = besonders || (/\{x\}/.test(satz) ? satz.replace(/\{x\}/g, r.richtig).replace(/\{y\}/g, r.gesamt)
-          : r.gesamt > 1 && !aufgabe.antwort.felder ? `${r.richtig} von ${r.gesamt} richtig. ${satz}` : satz);
+          : r.gesamt > 1 && !aufgabe.antwort.felder && aufgabe.antwort.typ !== 'regler' ? `${r.richtig} von ${r.gesamt} richtig. ${satz}` : satz);
       }
     },
   });
