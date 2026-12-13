@@ -408,7 +408,7 @@ async function baueTuer(n, t) {
       medien.push({ typ: 'zoom', stufen, eigene: true, unterschrift: m.unterschrift || '' });
     }
     else if (m.typ === 'zoom') medien.push({ typ: 'zoom', stufen: await zoomStufen(M(m.datei), m.fokus, m.stufen), unterschrift: m.unterschrift || '' });
-    else if (m.typ === 'hinweise') medien.push({ typ: 'hinweise', liste: m.liste, start: m.start === 0 ? 0 : 1, knopf: m.knopf || undefined, unterschrift: m.unterschrift || '' });
+    else if (m.typ === 'hinweise') medien.push({ typ: 'hinweise', liste: m.liste, start: m.start === 0 || m.beiFalsch ? 0 : 1, knopf: m.knopf || undefined, beiFalsch: m.beiFalsch ? true : undefined, unterschrift: m.unterschrift || '' });
     else if (m.typ === 'steckbriefe') medien.push({ typ: 'steckbriefe', liste: (m.liste || []).map((x) => ({ name: String(x.name || ''), text: String(x.text || '') })), unterschrift: m.unterschrift || '' });
     else warnungen.push(`Tür ${n}: unbekannter Medientyp „${m.typ}“ wird ignoriert`);
     if (m.ueberschrift && medien.length > vorher) medien[medien.length - 1].ueberschrift = String(m.ueberschrift);

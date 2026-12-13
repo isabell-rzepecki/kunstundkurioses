@@ -1,5 +1,5 @@
-import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=018b724f';
-import { baueMedien, baueAntwort, el, tonEntsperren, hintergrundMusik } from './aufgaben.js?v=018b724f';
+import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=f4a64bc1';
+import { baueMedien, baueAntwort, el, tonEntsperren, hintergrundMusik } from './aufgaben.js?v=f4a64bc1';
 
 // ------------------------------------------------------------ Saalplan
 // Bewusst gemischte Reihenfolge; g = Format (b = breit, h = hoch, g = groß)
@@ -272,6 +272,7 @@ async function oeffneTuer(n) {
         meldung.className = 'meldung falsch wackeln';
         const besonders = await besondereMeldung(aufgabe.antwort, antworten, r);
         await antwort.rueckmeldung(r, antworten);
+        aufgabeBox.querySelectorAll('.hinweise-bei-falsch').forEach((h) => h.naechsterHinweis?.());
         // Sätze mit „nurVorGanzemBild“ nur, solange beim Zoom noch nicht das ganze Bild zu sehen ist
         const zoomOffen = !!aufgabeBox.querySelector('.zoom:not([data-ganz])');
         let saetze = (aufgabe.falsch?.length ? aufgabe.falsch : FALSCH).filter((x) => typeof x === 'string' || zoomOffen);
@@ -350,6 +351,12 @@ function zeigeLoesung(n, l, box, frisch, antworten = []) {
     box.append(liste);
   }
   if (l.text && !(l.textZuerst && l.foto)) box.append(absaetze('loesung-text', l.text));
+  // [[youtube]] als eigener Absatz im Auflösungstext: Video genau dort einbetten
+  let ytPlatz = false;
+  if (l.youtube) for (const p of box.querySelectorAll('.loesung-text > p')) {
+    if (p.textContent.trim() !== '[[youtube]]') continue;
+    p.replaceWith(baueMedien([{ typ: 'youtube', id: l.youtube }], zeigeGross)); ytPlatz = true; break;
+  }
   for (const b of l.bilder || []) {
     const fig = el('figure', { class: 'loesung-bild' }, el('img', { src: b.src, alt: b.unterschrift || 'Bild zur Auflösung' }));
     if (b.unterschrift) fig.append(el('figcaption', {}, b.unterschrift));
@@ -357,7 +364,7 @@ function zeigeLoesung(n, l, box, frisch, antworten = []) {
     box.append(fig);
   }
   if (l.audio) box.append(el('audio', { controls: '', src: l.audio, preload: 'none' }));
-  if (l.youtube) box.append(baueMedien([{ typ: 'youtube', id: l.youtube }], zeigeGross));
+  if (l.youtube && !ytPlatz) box.append(baueMedien([{ typ: 'youtube', id: l.youtube }], zeigeGross));
   if (l.link?.url && /^https?:\/\//.test(l.link.url)) {
     box.append(el('a', { class: 'knopf knopf-link', href: l.link.url, target: '_blank', rel: 'noopener noreferrer' }, `${l.link.text || 'Zum Nachlesen'} ↗`));
   }

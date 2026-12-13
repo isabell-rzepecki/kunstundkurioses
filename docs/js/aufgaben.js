@@ -1,6 +1,6 @@
 // Wiederverwendbare Bausteine: Medien (Bild, Audio, Video, YouTube, Zoom, Hinweise)
 // und Antwort-Typen (Freitext, Auswahl, Schätzung, Zuordnung, Memory, Bilder, Finalcode).
-import { antwortString } from './kern.js?v=018b724f';
+import { antwortString } from './kern.js?v=f4a64bc1';
 
 export function el(tag, attrs = {}, ...kinder) {
   const e = document.createElement(tag);
@@ -31,7 +31,7 @@ export function baueMedien(medien, zeigeGross) {
     } else if (m.typ === 'zoom') {
       fig.append(zoom(m.stufen, zeigeGross, m.eigene));
     } else if (m.typ === 'hinweise') {
-      fig.append(hinweise(m.liste, m.start ?? 1, m.knopf));
+      fig.append(hinweise(m.liste, m.start ?? 1, m.knopf, m.beiFalsch));
     } else if (m.typ === 'steckbriefe') {
       fig.append(el('div', { class: 'steckbriefe' }, ...m.liste.map((s) => el('div', { class: 'steckbrief' }, el('p', { class: 'steckbrief-name' }, s.name), el('p', { class: 'steckbrief-text' }, s.text)))));
     }
@@ -88,7 +88,7 @@ function zoom(stufen, zeigeGross, eigene = false) {
   return box;
 }
 
-function hinweise(liste, start = 1, knopfText = '') {
+function hinweise(liste, start = 1, knopfText = '', beiFalsch = false) {
   // Wie viele Hinweise schon aufgedeckt sind, bleibt auf diesem Gerät gespeichert.
   const schluessel = 'kuk.hinweise.' + Array.from(liste.join('|')).reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36);
   let i = start;
@@ -101,9 +101,12 @@ function hinweise(liste, start = 1, knopfText = '') {
     knopf.textContent = knopfText ? `${knopfText} (${Math.min(i + 1, liste.length)}/${liste.length})`
       : i === 0 ? `Hinweis anzeigen (1/${liste.length})` : `Nächster Hinweis (${Math.min(i + 1, liste.length)}/${liste.length})`;
     ol.hidden = i === 0;
-    knopf.hidden = i >= liste.length;
+    knopf.hidden = beiFalsch || i >= liste.length;
   };
-  knopf.addEventListener('click', () => { i++; try { localStorage.setItem(schluessel, String(i)); } catch { /* egal */ } auf(); });
+  const weiter = () => { if (i >= liste.length) return; i++; try { localStorage.setItem(schluessel, String(i)); } catch { /* egal */ } auf(); };
+  knopf.addEventListener('click', weiter);
+  // „beiFalsch“: kein Knopf – nach jeder falschen Antwort deckt die Seite den nächsten Hinweis auf
+  if (beiFalsch) { box.classList.add('hinweise-bei-falsch'); box.naechsterHinweis = weiter; }
   box.append(ol, knopf);
   auf();
   return box;
