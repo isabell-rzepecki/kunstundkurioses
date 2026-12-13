@@ -1,6 +1,6 @@
 // Wiederverwendbare Bausteine: Medien (Bild, Audio, Video, YouTube, Zoom, Hinweise)
 // und Antwort-Typen (Freitext, Auswahl, Schätzung, Zuordnung, Memory, Bilder, Finalcode).
-import { antwortString } from './kern.js?v=c70af935';
+import { antwortString } from './kern.js?v=8e5dc95a';
 
 export function el(tag, attrs = {}, ...kinder) {
   const e = document.createElement(tag);
@@ -745,4 +745,79 @@ function quizTon(dateien, wurzel) {
     richtig, falsch,
     beenden() { beendet = true; setTimeout(() => musikStopp(true), 1000); },
   };
+}
+
+// ------------------------------------------------------------ Hintergrundmusik für ein ganzes Türchen
+// „orgel“: ganz langsame, im Browser erzeugte Orgelklänge – Töne setzen einzeln und sehr gemächlich ein und aus.
+export function hintergrundMusik(art) {
+  if (art !== 'orgel') return null;
+  let an = true;
+  try { an = localStorage.getItem(TON_SPEICHER) !== 'aus'; } catch { /* egal */ }
+  let laeuft = null, beendet = false;
+  const hz = (m) => 440 * 2 ** ((m - 69) / 12);
+  // Register wie bei einer Orgel: Grundton + Obertöne
+  const register = [[1, 1], [2, 0.55], [3, 0.3], [4, 0.22], [6, 0.1], [8, 0.06]];
+  function orgelStart() {
+    const c = tonEntsperren(); if (!c || laeuft) return;
+    const t0 = c.currentTime;
+    const gesamt = c.createGain(); gesamt.gain.setValueAtTime(0.0001, t0); gesamt.gain.exponentialRampToValueAtTime(0.22, t0 + 6);
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2200;
+    // Raumklang: zwei verschränkte Echos mit Dämpfung
+    const nass = c.createGain(); nass.gain.value = 0.5;
+    for (const [zeit, rueck] of [[0.37, 0.5], [0.53, 0.45]]) {
+      const d = c.createDelay(2); d.delayTime.value = zeit;
+      const g = c.createGain(); g.gain.value = rueck;
+      const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1500;
+      lp.connect(d); d.connect(f).connect(g).connect(d); f.connect(nass);
+    }
+    lp.connect(gesamt); nass.connect(gesamt); gesamt.connect(c.destination);
+    // Leichtes Tremolo wie ein Orgelwind
+    const trem = c.createOscillator(); trem.frequency.value = 4.8;
+    const tremTiefe = c.createGain(); tremTiefe.gain.value = 0.025;
+    const tremZiel = c.createGain(); tremZiel.gain.value = 1;
+    trem.connect(tremTiefe).connect(tremZiel.gain); tremZiel.connect(lp); trem.start();
+    const stimme = (m, lautst = 0.05) => {
+      const g = c.createGain(); g.gain.setValueAtTime(0.0001, c.currentTime); g.gain.exponentialRampToValueAtTime(lautst, c.currentTime + 7);
+      const osz = register.map(([h, v]) => {
+        const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = hz(m) * h; o.detune.value = (Math.random() - 0.5) * 4;
+        const og = c.createGain(); og.gain.value = v; o.connect(og).connect(g); o.start(); return o;
+      });
+      g.connect(tremZiel);
+      return { m, stopp: () => { const t = c.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(Math.max(g.gain.value, 0.0001), t); g.gain.exponentialRampToValueAtTime(0.0001, t + 8); osz.forEach((o) => o.stop(t + 8.5)); } };
+    };
+    // Klangvorrat (D-Dorisch über tiefem Orgelpunkt); alle paar Sekunden wechselt höchstens ein Ton
+    const vorrat = [50, 53, 55, 57, 60, 62, 64, 65, 67, 69, 72];
+    const basis = stimme(38, 0.06);
+    let toene = [stimme(57), stimme(62), stimme(65)];
+    const wechsel = setInterval(() => {
+      if (Math.random() < 0.35) return; // manchmal passiert einfach gar nichts
+      const raus = Math.floor(Math.random() * toene.length);
+      const frei = vorrat.filter((m) => !toene.some((s) => s.m === m) && toene.every((s) => Math.abs(s.m - m) !== 1 && Math.abs(s.m - m) !== 2));
+      const neu = frei[Math.floor(Math.random() * frei.length)];
+      if (neu == null) return;
+      toene[raus].stopp();
+      toene[raus] = stimme(neu);
+    }, 9000);
+    laeuft = { gesamt, stopp: () => { clearInterval(wechsel); [basis, ...toene].forEach((s) => s.stopp()); setTimeout(() => { try { trem.stop(); } catch { /* egal */ } gesamt.disconnect(); }, 9000); } };
+  }
+  function orgelStopp() {
+    if (!laeuft) return;
+    const l = laeuft; laeuft = null;
+    const c = tonEntsperren(); const t = c.currentTime;
+    l.gesamt.gain.cancelScheduledValues(t); l.gesamt.gain.setValueAtTime(Math.max(l.gesamt.gain.value, 0.0001), t); l.gesamt.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
+    l.stopp();
+  }
+  const knopf = el('button', { type: 'button', class: 'ton-knopf ton-knopf-kopf', 'aria-pressed': String(an) });
+  const beschriften = () => { knopf.textContent = an ? '🔊 Orgel an' : '🔇 Orgel aus'; knopf.setAttribute('aria-pressed', String(an)); };
+  beschriften();
+  knopf.addEventListener('click', () => {
+    an = !an;
+    try { localStorage.setItem(TON_SPEICHER, an ? 'an' : 'aus'); } catch { /* egal */ }
+    beschriften();
+    if (an) orgelStart(); else orgelStopp();
+  });
+  document.getElementById('fenster')?.addEventListener('close', () => { beendet = true; orgelStopp(); }, { once: true });
+  // Ton wurde beim Antippen des Türchens freigeschaltet → sofort leise beginnen
+  if (an) setTimeout(() => { if (!beendet && tonBereit()) orgelStart(); }, 200);
+  return { knopf };
 }

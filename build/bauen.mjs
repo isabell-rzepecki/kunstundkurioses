@@ -416,7 +416,9 @@ async function baueTuer(n, t) {
   const falsch = (Array.isArray(t.falschMeldungen) ? t.falschMeldungen : [])
     .map((x) => (typeof x === 'string' ? x : x && typeof x.text === 'string' ? (x.nurVorGanzemBild ? { text: x.text, vorGanz: true } : x.text) : ''))
     .filter((x) => (typeof x === 'string' ? x.trim() : x.text.trim()));
-  const aufgabe = { titel: t.titel, untertitel: t.untertitel || '', text: t.aufgabe, medien, antwort: oeffentlich, falsch: falsch.length ? falsch : undefined };
+  const HINTERGRUND = ['orgel'];
+  if (t.hintergrundmusik && !HINTERGRUND.includes(t.hintergrundmusik)) warnungen.push(`Tür ${n}: hintergrundmusik „${t.hintergrundmusik}“ gibt es nicht (möglich: ${HINTERGRUND.join(', ')})`);
+  const aufgabe = { titel: t.titel, untertitel: t.untertitel || '', text: t.aufgabe, medien, antwort: oeffentlich, falsch: falsch.length ? falsch : undefined, hintergrundmusik: HINTERGRUND.includes(t.hintergrundmusik) ? t.hintergrundmusik : undefined };
 
   // Lösung
   const l = t.loesung || {};

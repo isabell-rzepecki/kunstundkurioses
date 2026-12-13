@@ -478,3 +478,4 @@ video { width: 100%; border: var(--rand); background: #000; }
 .waerme-heiss { color: var(--rot); } .waerme-heiss::before { content: '🔥'; }
 .waerme-lauwarm { color: #b8650a; } .waerme-lauwarm::before { content: '🌤️'; }
 .waerme-eiskalt { color: var(--kobalt); } .waerme-eiskalt::before { content: '🧊'; }
+.ton-knopf-kopf { margin-top: 10px; }

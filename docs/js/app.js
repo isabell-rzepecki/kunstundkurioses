@@ -1,5 +1,5 @@
-import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=c70af935';
-import { baueMedien, baueAntwort, el, tonEntsperren } from './aufgaben.js?v=c70af935';
+import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=8e5dc95a';
+import { baueMedien, baueAntwort, el, tonEntsperren, hintergrundMusik } from './aufgaben.js?v=8e5dc95a';
 
 // ------------------------------------------------------------ Saalplan
 // Bewusst gemischte Reihenfolge; g = Format (b = breit, h = hoch, g = groß)
@@ -229,6 +229,7 @@ async function oeffneTuer(n) {
   const aufgabeBox = el('section', { class: 'aufgabe' }, kopf);
   if (aufgabe.text) aufgabeBox.append(absaetze('aufgabe-text', aufgabe.text));
   aufgabeBox.append(baueMedien(aufgabe.medien || [], zeigeGross));
+  if (aufgabe.hintergrundmusik) { const m = hintergrundMusik(aufgabe.hintergrundmusik); if (m) kopf.append(m.knopf); }
   inhalt.append(aufgabeBox);
 
   const loesungsBox = el('section', { class: 'loesung' });
