@@ -1,6 +1,6 @@
 // Wiederverwendbare Bausteine: Medien (Bild, Audio, Video, YouTube, Zoom, Hinweise)
 // und Antwort-Typen (Freitext, Auswahl, Schätzung, Zuordnung, Memory, Bilder, Finalcode).
-import { antwortString } from './kern.js?v=f07e6b62';
+import { antwortString } from './kern.js?v=aa4bd479';
 
 export function el(tag, attrs = {}, ...kinder) {
   const e = document.createElement(tag);
@@ -245,9 +245,15 @@ export function baueAntwort(def, { teilPruefen, teilExtra, absenden, zeigeGross 
       feld.prepend(svg);
       const status = el('p', { class: 'antwort-klein linien-status', role: 'status' });
       const pKnoepfe = def.personen.map((p, i) => {
-        const b = el('button', { type: 'button', class: 'linien-person', 'data-i': String(i) },
-          el('img', { src: p.bild, alt: `Porträt von ${p.name}` }), el('span', { class: 'linien-name' }, p.name));
+        // Porträt antippen = groß ansehen, Rest des Kastens antippen = auswählen
+        const bild = el('span', { class: 'linien-bild', role: 'button', tabindex: '0', 'aria-label': `Porträt von ${p.name} vergrößern` },
+          el('img', { src: p.bild, alt: `Porträt von ${p.name}` }), el('span', { class: 'linien-lupe', 'aria-hidden': 'true' }, '🔍'));
+        const gross = (e) => { e.stopPropagation(); e.preventDefault(); zeigeGross(p.bild); };
+        bild.addEventListener('click', gross);
+        bild.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') gross(e); });
+        const b = el('div', { class: 'linien-person', role: 'button', tabindex: '0', 'data-i': String(i) }, bild, el('span', { class: 'linien-name' }, p.name));
         b.addEventListener('click', () => tippe('p', i));
+        b.addEventListener('keydown', (e) => { if (e.target === b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); tippe('p', i); } });
         links.append(b);
         return b;
       });
@@ -259,7 +265,7 @@ export function baueAntwort(def, { teilPruefen, teilExtra, absenden, zeigeGross 
         mKnoepfe.set(m.id, b);
       }
       const tippe = (seite, id) => {
-        if (fertig) return;
+        if (fertig || form.classList.contains('gesperrt')) return;
         if (aktiv && aktiv.seite !== seite) {
           const p = seite === 'p' ? id : aktiv.id;
           const m = seite === 'm' ? id : aktiv.id;
@@ -316,7 +322,7 @@ export function baueAntwort(def, { teilPruefen, teilExtra, absenden, zeigeGross 
       new ResizeObserver(() => zeichne()).observe(feld);
       window.addEventListener('orientationchange', () => setTimeout(zeichne, 300));
       feld.querySelectorAll('img').forEach((img) => img.addEventListener('load', zeichne));
-      form.append(status, feld);
+      form.append(el('p', { class: 'antwort-klein' }, 'Tipp auf ein Porträt, um es groß anzusehen.'), status, feld);
       hinweisLeer = 'Bitte verbinde zuerst alle Namen mit einem Spleen.';
       sammeln = () => (verb.some((x) => !x) ? null : [antwortString.wahl(verb.join('-'))]);
       nachSperren = () => { if (!fertig) knopf.disabled = verb.some((x) => !x); };
@@ -326,7 +332,6 @@ export function baueAntwort(def, { teilPruefen, teilExtra, absenden, zeigeGross 
         fertig = true; aktiv = null;
         form.classList.add('linien-fertig');
         knopf.remove(); hinweis.remove(); status.remove();
-        [...pKnoepfe, ...mKnoepfe.values()].forEach((b) => { b.disabled = true; });
         zeichne();
       };
       requestAnimationFrame(zeichne);

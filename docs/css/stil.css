@@ -496,16 +496,19 @@ video { width: 100%; border: var(--rand); background: #000; }
   outline: 4px solid var(--farbe, transparent); outline-offset: -6px; transition: background .15s, transform .1s;
 }
 .linien-person { display: flex; align-items: center; gap: 8px; flex: 1 0 auto; }
-.linien-person img { width: 52px; height: 52px; flex: none; border-radius: 50%; object-fit: cover; object-position: center 30%; border: 2px solid var(--tinte); background: var(--papier); }
+.linien-bild { position: relative; flex: none; cursor: zoom-in; display: block; line-height: 0; }
+.linien-bild img { width: 96px; height: 96px; border-radius: 50%; object-fit: cover; object-position: center 30%; border: 2px solid var(--tinte); background: var(--papier); }
+.linien-lupe { position: absolute; right: -2px; bottom: -2px; width: 28px; height: 28px; border-radius: 50%; background: #fff; border: 2px solid var(--tinte); display: grid; place-items: center; font-size: 13px; line-height: 1; }
+.linien-bild:hover img { filter: brightness(1.08); }
 .linien-name { font-weight: 700; font-size: 14px; line-height: 1.2; overflow-wrap: anywhere; hyphens: auto; }
 @container (max-width: 190px) {
   .linien-person { flex-direction: column; justify-content: center; text-align: center; gap: 4px; padding: 6px 4px; }
   .linien-name { font-size: 12.5px; }
+  .linien-bild img { width: 76px; height: 76px; }
 }
 .linien-marotte { font-size: 13.5px; line-height: 1.3; flex: 1 0 auto; display: flex; align-items: center; hyphens: auto; overflow-wrap: break-word; }
 .linien-person.aktiv, .linien-marotte.aktiv { background: #ffd400; transform: translate(-1px, -1px); box-shadow: 4px 4px 0 var(--tinte); }
 .linien-person.verbunden, .linien-marotte.verbunden { background: color-mix(in srgb, var(--farbe) 14%, #fff); }
 .linien-fertig .linien-person, .linien-fertig .linien-marotte { cursor: default; }
-.linien-fertig .linien-person:disabled, .linien-fertig .linien-marotte:disabled { opacity: 1; }
 .knopf-haupt:disabled { opacity: .45; cursor: not-allowed; }
 .loesung-titel { font-size: 1.35rem; text-align: center; margin: 4px 0 14px; }
