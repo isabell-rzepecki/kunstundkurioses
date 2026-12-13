@@ -357,13 +357,13 @@ async function baueTuer(n, t) {
         const mitte = (f.richtigVon + f.richtigBis) / 2, tol = Math.max((f.richtigBis - f.richtigVon) / 2, 0.5);
         const salz = b64(zufall(16));
         const h = (v) => createHash('sha256').update(salz + antwortString.wahl(String(v))).digest('hex').slice(0, 10);
-        const heiss = [], lauwarm = [];
+        const heiss = [], lauwarm = [], treffer = [];
         for (let v = f.min; v <= f.max; v++) {
-          if (v >= f.richtigVon && v <= f.richtigBis) continue;
+          if (v >= f.richtigVon && v <= f.richtigBis) { treffer.push(h(v)); continue; }
           const d = Math.abs(v - mitte);
           if (d <= 2 * tol) heiss.push(h(v)); else if (d <= 4 * tol) lauwarm.push(h(v));
         }
-        fragen.push({ frage: f.frage, min: f.min, max: f.max, start: Number.isInteger(f.start) ? f.start : Math.round((f.min + f.max) / 2), schritt: f.schritt || 1, einheit: f.einheit || '', salz, heiss: mische(heiss), lauwarm: mische(lauwarm) });
+        fragen.push({ frage: f.frage, min: f.min, max: f.max, start: Number.isInteger(f.start) ? f.start : Math.round((f.min + f.max) / 2), schritt: f.schritt || 1, einheit: f.einheit || '', salz, treffer: mische(treffer), heiss: mische(heiss), lauwarm: mische(lauwarm) });
       }
       oeffentlich = { typ: 'regler', frage: a.frage || '', fragen };
       break;

@@ -1,6 +1,6 @@
 // Wiederverwendbare Bausteine: Medien (Bild, Audio, Video, YouTube, Zoom, Hinweise)
 // und Antwort-Typen (Freitext, Auswahl, Schätzung, Zuordnung, Memory, Bilder, Finalcode).
-import { antwortString } from './kern.js?v=8e5dc95a';
+import { antwortString } from './kern.js?v=696dbe44';
 
 export function el(tag, attrs = {}, ...kinder) {
   const e = document.createElement(tag);
@@ -262,13 +262,28 @@ export function baueAntwort(def, { teilPruefen, absenden, zeigeGross }) {
       break;
     }
     case 'regler': {
-      // Schätzfragen mit Schieberegler und Plus/Minus; nach dem Prüfen Wärme-Anzeige pro Frage
+      // Schätzfragen mit Schieberegler und Plus/Minus. Die Wärme-Anzeige erscheint sofort beim Verstellen;
+      // stehen alle auf „Volltreffer“, wird automatisch abgegeben.
+      knopf.hidden = true;
+      const kurzHash = async (salz, s) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salz + s))), (x) => x.toString(16).padStart(2, '0')).join('').slice(0, 10);
+      const STUFEN = { treffer: 'Volltreffer!', heiss: 'Heiß, aber noch nicht ganz.', lauwarm: 'Lauwarm.', eiskalt: 'Eiskalt.' };
+      let abgegeben = false, autoTimer = null;
       const zeilen = def.fragen.map((f, i) => {
         const wert = el('output', { class: 'regler-wert' });
         const regler = el('input', { type: 'range', class: 'regler', min: f.min, max: f.max, step: f.schritt, value: f.start, 'aria-label': f.frage });
         const waerme = el('p', { class: 'regler-waerme', role: 'status', 'aria-live': 'polite' });
+        const z = { f, regler, waerme, stufe: null, bewegt: false, zaehler: 0 };
         const zeigen = () => { wert.textContent = Number(regler.value).toLocaleString('de-DE') + (f.einheit ? ` ${f.einheit}` : ''); };
-        const aendern = () => { zeigen(); waerme.textContent = ''; waerme.className = 'regler-waerme'; };
+        const bewerten = async () => {
+          const nr = ++z.zaehler;
+          const h = await kurzHash(f.salz, antwortString.wahl(String(Number(regler.value))));
+          if (nr !== z.zaehler) return; // inzwischen weitergeschoben
+          z.stufe = f.treffer?.includes(h) ? 'treffer' : f.heiss.includes(h) ? 'heiss' : f.lauwarm.includes(h) ? 'lauwarm' : 'eiskalt';
+          waerme.className = `regler-waerme waerme-${z.stufe}`;
+          waerme.textContent = STUFEN[z.stufe];
+          pruefeAlle();
+        };
+        const aendern = () => { z.bewegt = true; zeigen(); bewerten(); };
         regler.addEventListener('input', aendern);
         const schrittKnopf = (richtung, zeichen, name) => {
           const b = el('button', { type: 'button', class: 'regler-schritt', 'aria-label': name }, zeichen);
@@ -282,30 +297,26 @@ export function baueAntwort(def, { teilPruefen, absenden, zeigeGross }) {
           return b;
         };
         zeigen();
-        const karte = el('div', { class: 'regler-karte' },
+        z.karte = el('div', { class: 'regler-karte' },
           el('p', { class: 'regler-frage' }, el('span', { class: 'regler-nr' }, String(i + 1)), f.frage),
           wert,
           el('div', { class: 'regler-zeile' }, schrittKnopf(-1, '−', 'kleiner'), regler, schrittKnopf(1, '+', 'größer')),
           el('div', { class: 'regler-skala' }, el('span', {}, Number(f.min).toLocaleString('de-DE')), el('span', {}, Number(f.max).toLocaleString('de-DE'))),
           waerme);
-        return { f, regler, waerme, karte };
+        return z;
       });
-      form.append(...zeilen.map((z) => z.karte));
-      knopf.textContent = 'Schätzung abgeben';
-      sammeln = () => zeilen.map((z) => antwortString.wahl(String(Number(z.regler.value))));
-      rueckmeldung = async (r, antworten) => {
-        for (const [i, z] of zeilen.entries()) {
-          let stufe = 'eiskalt', text = 'Eiskalt.';
-          if (r.treffer?.[i]) { stufe = 'treffer'; text = 'Volltreffer!'; }
-          else {
-            const h = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(z.f.salz + antworten[i]))), (x) => x.toString(16).padStart(2, '0')).join('').slice(0, 10);
-            if (z.f.heiss.includes(h)) { stufe = 'heiss'; text = 'Heiß, aber noch nicht ganz.'; }
-            else if (z.f.lauwarm.includes(h)) { stufe = 'lauwarm'; text = 'Lauwarm.'; }
-          }
-          z.waerme.className = `regler-waerme waerme-${stufe}`;
-          z.waerme.textContent = text;
-        }
-      };
+      // Alle drei im Ziel → kurz stehen lassen (nicht beim schnellen Durchschieben), dann automatisch abgeben
+      function pruefeAlle() {
+        clearTimeout(autoTimer);
+        if (abgegeben || !zeilen.every((z) => z.stufe === 'treffer')) return;
+        autoTimer = setTimeout(() => {
+          if (abgegeben || !zeilen.every((z) => z.stufe === 'treffer')) return;
+          abgegeben = true;
+          absenden(zeilen.map((z) => antwortString.wahl(String(Number(z.regler.value)))));
+        }, 700);
+      }
+      form.append(el('p', { class: 'antwort-klein regler-tipp' }, 'Die Anzeige unter jedem Regler verrät dir sofort, wie nah du dran bist.'), ...zeilen.map((z) => z.karte));
+      rueckmeldung = async () => { abgegeben = false; };
       break;
     }
     case 'quiz': {
@@ -748,64 +759,69 @@ function quizTon(dateien, wurzel) {
 }
 
 // ------------------------------------------------------------ Hintergrundmusik für ein ganzes Türchen
-// „orgel“: ganz langsame, im Browser erzeugte Orgelklänge – Töne setzen einzeln und sehr gemächlich ein und aus.
+// „orgel“: ruhige, warme Orgelakkorde, die langsam ineinander übergehen – im Browser erzeugt.
 export function hintergrundMusik(art) {
   if (art !== 'orgel') return null;
   let an = true;
   try { an = localStorage.getItem(TON_SPEICHER) !== 'aus'; } catch { /* egal */ }
   let laeuft = null, beendet = false;
   const hz = (m) => 440 * 2 ** ((m - 69) / 12);
-  // Register wie bei einer Orgel: Grundton + Obertöne
-  const register = [[1, 1], [2, 0.55], [3, 0.3], [4, 0.22], [6, 0.1], [8, 0.06]];
+  // Weiches Register (Flöte/Gedackt): kaum hohe Obertöne
+  const register = [[1, 1], [2, 0.35], [3, 0.12], [4, 0.05]];
+  // Eigene, ruhige Akkordfolge in F-Dur (Bass + drei Töne in der Mittellage, nie höher als a')
+  const folge = [
+    [41, [57, 60, 65]], // F
+    [38, [57, 62, 65]], // d-Moll
+    [46, [58, 62, 65]], // B
+    [48, [55, 60, 64]], // C
+    [45, [57, 60, 64]], // a-Moll
+    [43, [55, 58, 62]], // g-Moll
+    [46, [58, 62, 65]], // B
+    [48, [55, 60, 64]], // C
+  ];
+  const DAUER = 5.5, UEBERGANG = 2.2;
   function orgelStart() {
     const c = tonEntsperren(); if (!c || laeuft) return;
-    const t0 = c.currentTime;
-    const gesamt = c.createGain(); gesamt.gain.setValueAtTime(0.0001, t0); gesamt.gain.exponentialRampToValueAtTime(0.22, t0 + 6);
-    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2200;
-    // Raumklang: zwei verschränkte Echos mit Dämpfung
-    const nass = c.createGain(); nass.gain.value = 0.5;
-    for (const [zeit, rueck] of [[0.37, 0.5], [0.53, 0.45]]) {
+    const gesamt = c.createGain(); gesamt.gain.setValueAtTime(0.0001, c.currentTime); gesamt.gain.exponentialRampToValueAtTime(0.28, c.currentTime + 4);
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1300; lp.Q.value = 0.3;
+    const nass = c.createGain(); nass.gain.value = 0.35;
+    for (const [zeit, rueck] of [[0.29, 0.38], [0.47, 0.32]]) {
       const d = c.createDelay(2); d.delayTime.value = zeit;
       const g = c.createGain(); g.gain.value = rueck;
-      const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1500;
+      const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900;
       lp.connect(d); d.connect(f).connect(g).connect(d); f.connect(nass);
     }
     lp.connect(gesamt); nass.connect(gesamt); gesamt.connect(c.destination);
-    // Leichtes Tremolo wie ein Orgelwind
-    const trem = c.createOscillator(); trem.frequency.value = 4.8;
-    const tremTiefe = c.createGain(); tremTiefe.gain.value = 0.025;
-    const tremZiel = c.createGain(); tremZiel.gain.value = 1;
-    trem.connect(tremTiefe).connect(tremZiel.gain); tremZiel.connect(lp); trem.start();
-    const stimme = (m, lautst = 0.05) => {
-      const g = c.createGain(); g.gain.setValueAtTime(0.0001, c.currentTime); g.gain.exponentialRampToValueAtTime(lautst, c.currentTime + 7);
-      const osz = register.map(([h, v]) => {
-        const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = hz(m) * h; o.detune.value = (Math.random() - 0.5) * 4;
-        const og = c.createGain(); og.gain.value = v; o.connect(og).connect(g); o.start(); return o;
-      });
-      g.connect(tremZiel);
-      return { m, stopp: () => { const t = c.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(Math.max(g.gain.value, 0.0001), t); g.gain.exponentialRampToValueAtTime(0.0001, t + 8); osz.forEach((o) => o.stop(t + 8.5)); } };
+    const ton = (m, start, ende, lautst) => {
+      const g = c.createGain();
+      g.gain.setValueAtTime(0.0001, start); g.gain.linearRampToValueAtTime(lautst, start + UEBERGANG);
+      g.gain.setValueAtTime(lautst, ende - UEBERGANG); g.gain.linearRampToValueAtTime(0.0001, ende);
+      g.connect(lp);
+      for (const [h, v] of register) {
+        const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = hz(m) * h; o.detune.value = (Math.random() - 0.5) * 3;
+        const og = c.createGain(); og.gain.value = v; o.connect(og).connect(g); o.start(start); o.stop(ende + 0.1);
+      }
     };
-    // Klangvorrat (D-Dorisch über tiefem Orgelpunkt); alle paar Sekunden wechselt höchstens ein Ton
-    const vorrat = [50, 53, 55, 57, 60, 62, 64, 65, 67, 69, 72];
-    const basis = stimme(38, 0.06);
-    let toene = [stimme(57), stimme(62), stimme(65)];
-    const wechsel = setInterval(() => {
-      if (Math.random() < 0.35) return; // manchmal passiert einfach gar nichts
-      const raus = Math.floor(Math.random() * toene.length);
-      const frei = vorrat.filter((m) => !toene.some((s) => s.m === m) && toene.every((s) => Math.abs(s.m - m) !== 1 && Math.abs(s.m - m) !== 2));
-      const neu = frei[Math.floor(Math.random() * frei.length)];
-      if (neu == null) return;
-      toene[raus].stopp();
-      toene[raus] = stimme(neu);
-    }, 9000);
-    laeuft = { gesamt, stopp: () => { clearInterval(wechsel); [basis, ...toene].forEach((s) => s.stopp()); setTimeout(() => { try { trem.stop(); } catch { /* egal */ } gesamt.disconnect(); }, 9000); } };
+    let schritt = 0, naechste = c.currentTime + 0.05;
+    const planen = () => {
+      if (!laeuft) return;
+      while (naechste < c.currentTime + 3 * DAUER) {
+        const [bass, oben] = folge[schritt % folge.length];
+        const ende = naechste + DAUER + UEBERGANG;
+        ton(bass, naechste, ende, 0.07);
+        oben.forEach((m) => ton(m, naechste, ende, 0.04));
+        naechste += DAUER; schritt++;
+      }
+    };
+    laeuft = { gesamt, uhr: setInterval(planen, 1000) };
+    planen();
   }
   function orgelStopp() {
     if (!laeuft) return;
-    const l = laeuft; laeuft = null;
+    const l = laeuft; laeuft = null; clearInterval(l.uhr);
     const c = tonEntsperren(); const t = c.currentTime;
     l.gesamt.gain.cancelScheduledValues(t); l.gesamt.gain.setValueAtTime(Math.max(l.gesamt.gain.value, 0.0001), t); l.gesamt.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
-    l.stopp();
+    setTimeout(() => l.gesamt.disconnect(), 800);
   }
   const knopf = el('button', { type: 'button', class: 'ton-knopf ton-knopf-kopf', 'aria-pressed': String(an) });
   const beschriften = () => { knopf.textContent = an ? '🔊 Orgel an' : '🔇 Orgel aus'; knopf.setAttribute('aria-pressed', String(an)); };
