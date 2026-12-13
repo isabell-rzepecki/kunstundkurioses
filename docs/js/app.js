@@ -1,5 +1,5 @@
-import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=f4a64bc1';
-import { baueMedien, baueAntwort, el, tonEntsperren, hintergrundMusik } from './aufgaben.js?v=f4a64bc1';
+import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=f07e6b62';
+import { baueMedien, baueAntwort, el, tonEntsperren, hintergrundMusik } from './aufgaben.js?v=f07e6b62';
 
 // ------------------------------------------------------------ Saalplan
 // Bewusst gemischte Reihenfolge; g = Format (b = breit, h = hoch, g = groß)
@@ -239,6 +239,11 @@ async function oeffneTuer(n) {
     const r = await versucheLoesung(n, meta, FORTSCHRITT[n].a).catch(() => ({ ok: false }));
     if (r.ok) {
       aufgabeBox.classList.add('eingeklappt');
+      // Linien-Zuordnung: die gelösten Verbindungen bleiben sichtbar
+      if (aufgabe.antwort?.typ === 'linien') {
+        const fertig = baueAntwort(aufgabe.antwort, { teilPruefen: async () => null, teilExtra: async () => null, absenden: () => {}, zeigeGross });
+        inhalt.append(fertig.el); fertig.zeigeGeloest?.(FORTSCHRITT[n].a);
+      }
       inhalt.append(loesungsBox);
       zeigeLoesung(n, r.loesung, loesungsBox, false, FORTSCHRITT[n].a);
       return;
@@ -262,7 +267,7 @@ async function oeffneTuer(n) {
         FORTSCHRITT[n] = { a: antworten, t: Date.now() };
         speichereFortschritt(FORTSCHRITT);
         meldung.textContent = '';
-        antwort.el.remove();
+        if (antwort.zeigeGeloest) antwort.zeigeGeloest(antworten); else antwort.el.remove();
         meldung.remove();
         aufgabeBox.classList.add('eingeklappt');
         inhalt.append(loesungsBox);
@@ -335,6 +340,7 @@ function zeigeLoesung(n, l, box, frisch, antworten = []) {
     );
     fig.addEventListener('click', () => zeigeGross(l.foto));
     box.append(el('p', { class: 'richtig-stempel' }, !frisch ? 'Erworben' : l.vergleich ? 'Abgegeben!' : 'Richtig!'));
+    if (l.titel) box.append(el('h3', { class: 'loesung-titel' }, l.titel));
     // Optional: Auflösungstext vor dem Foto
     if (l.textZuerst && l.text) box.append(absaetze('loesung-text loesung-text-zuerst', l.text));
     box.append(fig);

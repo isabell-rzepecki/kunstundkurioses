@@ -1,6 +1,6 @@
 // Wiederverwendbare Bausteine: Medien (Bild, Audio, Video, YouTube, Zoom, Hinweise)
 // und Antwort-Typen (Freitext, Auswahl, Schätzung, Zuordnung, Memory, Bilder, Finalcode).
-import { antwortString } from './kern.js?v=f4a64bc1';
+import { antwortString } from './kern.js?v=f07e6b62';
 
 export function el(tag, attrs = {}, ...kinder) {
   const e = document.createElement(tag);
@@ -120,6 +120,8 @@ export function baueAntwort(def, { teilPruefen, teilExtra, absenden, zeigeGross 
   let sammeln = () => [];
   let rueckmeldung = null; // optional: eigene Rückmeldung pro Teil nach falscher Abgabe
   let hinweisLeer = 'Bitte gib zuerst eine Antwort ein.';
+  let zeigeGeloest = null; // optional: gelöste Antwort wieder anzeigen (z. B. Linien)
+  let nachSperren = null;
   const hinweis = el('p', { class: 'antwort-hinweis', role: 'status' });
 
   switch (def.typ) {
@@ -225,6 +227,109 @@ export function baueAntwort(def, { teilPruefen, teilExtra, absenden, zeigeGross 
       form.append(liste);
       hinweisLeer = 'Bitte ordne zuerst alles zu.';
       sammeln = () => (selects.some((s) => !s.value) ? null : selects.map((s) => antwortString.wahl(s.value)));
+      break;
+    }
+    case 'linien': {
+      // Zwei Spalten, Verbindungen per Antippen, Linien als SVG-Overlay
+      const NS = 'http://www.w3.org/2000/svg';
+      const FARBEN = ['#e4572e', '#2e86ab', '#7a9e1f', '#a23b72', '#f2a541', '#3c6e71', '#c1121f', '#6a4c93', '#1b998b'];
+      const N = def.personen.length;
+      const verb = new Array(N).fill(null); // Person i → Marotten-ID
+      let aktiv = null; // { seite: 'p' | 'm', id }
+      let fertig = false;
+      const svg = document.createElementNS(NS, 'svg');
+      svg.setAttribute('class', 'linien-svg'); svg.setAttribute('aria-hidden', 'true');
+      const links = el('div', { class: 'linien-spalte linien-links' });
+      const rechts = el('div', { class: 'linien-spalte linien-rechts' });
+      const feld = el('div', { class: 'linien-feld' }, links, rechts);
+      feld.prepend(svg);
+      const status = el('p', { class: 'antwort-klein linien-status', role: 'status' });
+      const pKnoepfe = def.personen.map((p, i) => {
+        const b = el('button', { type: 'button', class: 'linien-person', 'data-i': String(i) },
+          el('img', { src: p.bild, alt: `Porträt von ${p.name}` }), el('span', { class: 'linien-name' }, p.name));
+        b.addEventListener('click', () => tippe('p', i));
+        links.append(b);
+        return b;
+      });
+      const mKnoepfe = new Map();
+      for (const m of def.marotten) {
+        const b = el('button', { type: 'button', class: 'linien-marotte', 'data-id': m.id }, m.text);
+        b.addEventListener('click', () => tippe('m', m.id));
+        rechts.append(b);
+        mKnoepfe.set(m.id, b);
+      }
+      const tippe = (seite, id) => {
+        if (fertig) return;
+        if (aktiv && aktiv.seite !== seite) {
+          const p = seite === 'p' ? id : aktiv.id;
+          const m = seite === 'm' ? id : aktiv.id;
+          for (let k = 0; k < N; k++) if (verb[k] === m) verb[k] = null;
+          verb[p] = m; aktiv = null;
+        } else if (aktiv && aktiv.id === id) {
+          aktiv = null;
+        } else {
+          // Ein schon verbundenes Element antippen: alte Verbindung lösen und es neu auswählen
+          if (seite === 'p') verb[id] = null; else for (let k = 0; k < N; k++) if (verb[k] === id) verb[k] = null;
+          aktiv = { seite, id };
+        }
+        zeichne();
+      };
+      const zeichne = () => {
+        pKnoepfe.forEach((b, i) => {
+          const f = verb[i] ? FARBEN[i % FARBEN.length] : '';
+          b.style.setProperty('--farbe', f || 'transparent');
+          b.classList.toggle('verbunden', !!verb[i]);
+          b.classList.toggle('aktiv', aktiv?.seite === 'p' && aktiv.id === i);
+        });
+        for (const [id, b] of mKnoepfe) {
+          const i = verb.indexOf(id);
+          b.style.setProperty('--farbe', i >= 0 ? FARBEN[i % FARBEN.length] : 'transparent');
+          b.classList.toggle('verbunden', i >= 0);
+          b.classList.toggle('aktiv', aktiv?.seite === 'm' && aktiv.id === id);
+        }
+        const box = feld.getBoundingClientRect();
+        svg.setAttribute('viewBox', `0 0 ${box.width} ${box.height}`);
+        svg.setAttribute('width', box.width); svg.setAttribute('height', box.height);
+        svg.textContent = '';
+        verb.forEach((id, i) => {
+          if (!id) return;
+          const a = pKnoepfe[i].getBoundingClientRect(), z = mKnoepfe.get(id).getBoundingClientRect();
+          const x1 = a.right - box.left, y1 = a.top + a.height / 2 - box.top;
+          const x2 = z.left - box.left, y2 = z.top + z.height / 2 - box.top;
+          const farbe = FARBEN[i % FARBEN.length];
+          for (const [x, y] of [[x1, y1], [x2, y2]]) {
+            const c = document.createElementNS(NS, 'circle');
+            c.setAttribute('cx', x); c.setAttribute('cy', y); c.setAttribute('r', 4); c.setAttribute('fill', farbe);
+            svg.append(c);
+          }
+          const l = document.createElementNS(NS, 'line');
+          l.setAttribute('x1', x1); l.setAttribute('y1', y1); l.setAttribute('x2', x2); l.setAttribute('y2', y2);
+          l.setAttribute('stroke', farbe); l.setAttribute('stroke-width', '3'); l.setAttribute('stroke-linecap', 'round');
+          svg.append(l);
+        });
+        const zahl = verb.filter(Boolean).length;
+        if (!fertig) {
+          status.textContent = zahl === N ? 'Alle Linien gezogen – jetzt prüfen!' : `${zahl} von ${N} Linien gezogen`;
+          knopf.disabled = zahl < N;
+        }
+      };
+      new ResizeObserver(() => zeichne()).observe(feld);
+      window.addEventListener('orientationchange', () => setTimeout(zeichne, 300));
+      feld.querySelectorAll('img').forEach((img) => img.addEventListener('load', zeichne));
+      form.append(status, feld);
+      hinweisLeer = 'Bitte verbinde zuerst alle Namen mit einem Spleen.';
+      sammeln = () => (verb.some((x) => !x) ? null : [antwortString.wahl(verb.join('-'))]);
+      nachSperren = () => { if (!fertig) knopf.disabled = verb.some((x) => !x); };
+      zeigeGeloest = (antworten) => {
+        const ids = String(antworten?.[0] || '').match(/m\d+/g) || [];
+        ids.forEach((id, i) => { if (i < N) verb[i] = id; });
+        fertig = true; aktiv = null;
+        form.classList.add('linien-fertig');
+        knopf.remove(); hinweis.remove(); status.remove();
+        [...pKnoepfe, ...mKnoepfe.values()].forEach((b) => { b.disabled = true; });
+        zeichne();
+      };
+      requestAnimationFrame(zeichne);
       break;
     }
     case 'bilder': {
@@ -555,7 +660,8 @@ export function baueAntwort(def, { teilPruefen, teilExtra, absenden, zeigeGross 
   return {
     el: form,
     rueckmeldung: (...x) => rueckmeldung?.(...x),
-    sperren(an) { form.querySelectorAll('button, input, select, textarea').forEach((x) => { x.disabled = an; }); form.classList.toggle('gesperrt', an); },
+    sperren(an) { form.querySelectorAll('button, input, select, textarea').forEach((x) => { x.disabled = an; }); form.classList.toggle('gesperrt', an); if (!an) nachSperren?.(); },
+    zeigeGeloest: zeigeGeloest ? (a) => zeigeGeloest(a) : null,
   };
 }
 

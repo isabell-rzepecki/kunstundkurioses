@@ -483,3 +483,29 @@ video { width: 100%; border: var(--rand); background: #000; }
 .waerme-gut { color: var(--tanne); } .waerme-gut::before { content: '👍'; }
 .regler-geloest { background: #f1fbe0; }
 .regler-waerme.regler-neu { animation: einfliegen .35s cubic-bezier(.3, 1.5, .5, 1); }
+
+/* Linien-Zuordnung (Personen links, Marotten rechts, Verbindungen als SVG) */
+.linien-feld { position: relative; display: grid; grid-template-columns: 40% 60%; column-gap: 0; margin: 10px 0 6px; }
+.linien-spalte { display: flex; flex-direction: column; gap: 10px; min-width: 0; position: relative; z-index: 1; }
+.linien-links { padding-right: 22px; container-type: inline-size; }
+.linien-rechts { padding-left: 22px; }
+.linien-svg { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: visible; }
+.linien-person, .linien-marotte {
+  font: inherit; color: var(--tinte); text-align: left; cursor: pointer; background: #fff; border: var(--rand);
+  box-shadow: 3px 3px 0 var(--tinte); padding: 8px; border-radius: 6px; -webkit-tap-highlight-color: transparent;
+  outline: 4px solid var(--farbe, transparent); outline-offset: -6px; transition: background .15s, transform .1s;
+}
+.linien-person { display: flex; align-items: center; gap: 8px; flex: 1 0 auto; }
+.linien-person img { width: 52px; height: 52px; flex: none; border-radius: 50%; object-fit: cover; object-position: center 30%; border: 2px solid var(--tinte); background: var(--papier); }
+.linien-name { font-weight: 700; font-size: 14px; line-height: 1.2; overflow-wrap: anywhere; hyphens: auto; }
+@container (max-width: 190px) {
+  .linien-person { flex-direction: column; justify-content: center; text-align: center; gap: 4px; padding: 6px 4px; }
+  .linien-name { font-size: 12.5px; }
+}
+.linien-marotte { font-size: 13.5px; line-height: 1.3; flex: 1 0 auto; display: flex; align-items: center; hyphens: auto; overflow-wrap: break-word; }
+.linien-person.aktiv, .linien-marotte.aktiv { background: #ffd400; transform: translate(-1px, -1px); box-shadow: 4px 4px 0 var(--tinte); }
+.linien-person.verbunden, .linien-marotte.verbunden { background: color-mix(in srgb, var(--farbe) 14%, #fff); }
+.linien-fertig .linien-person, .linien-fertig .linien-marotte { cursor: default; }
+.linien-fertig .linien-person:disabled, .linien-fertig .linien-marotte:disabled { opacity: 1; }
+.knopf-haupt:disabled { opacity: .45; cursor: not-allowed; }
+.loesung-titel { font-size: 1.35rem; text-align: center; margin: 4px 0 14px; }

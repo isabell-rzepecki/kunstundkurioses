@@ -112,6 +112,21 @@ function medienPfad(n, datei) {
   return genau;
 }
 
+/** Linien-Zuordnung: Porträt anhand des Namens im Dateinamen finden (z. B. „Salvador_Dali.jpg“). */
+const ohneAkzent = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/ß/g, 'ss');
+function portraetDatei(n, name) {
+  const woerter = ohneAkzent(name).split(/[^a-z0-9]+/).filter((w) => w.length >= 3);
+  const ordner = [`tuer-${nn(n)}`, ...ordnerInhalt(path.join(PRIV, 'medien')).filter((o) => new RegExp(`^(tuer|tür|tuer )[-_ ]?0?${n}$`, 'i').test(o.normalize('NFC')))];
+  let best = null, punkte = 0;
+  for (const o of ordner) for (const d of ordnerInhalt(path.join(PRIV, 'medien', o))) {
+    if (!/\.(jpe?g|png|webp|jfif|heic|avif)$/i.test(d)) continue;
+    const k = ohneAkzent(d);
+    const p = woerter.filter((w) => k.includes(w)).length;
+    if (p > punkte) { punkte = p; best = path.join(PRIV, 'medien', o, d); }
+  }
+  return best;
+}
+
 /** Alle Dateien sammeln, die eine Tür referenziert (für Existenzprüfung & Hash). */
 function referenzierteDateien(n, t) {
   const liste = [];
@@ -123,6 +138,7 @@ function referenzierteDateien(n, t) {
     for (const k of ['musik', 'hintergrund', 'aufdecken']) if (a[k]) liste.push(a[k]);
   }
   if (a.typ === 'bilder') for (const b of a.bilder || []) if (b.datei) liste.push(b.datei);
+  if (a.typ === 'linien') for (const p of a.paare || []) { const d = p.bild || portraetDatei(n, p.name || ''); if (d) liste.push(path.basename(d)); }
   if (a.typ === 'quiz') { for (const w of a.werke || []) if (w.bild) liste.push(w.bild); for (const k of ['musik', 'tonRichtig', 'tonFalsch']) if (a[k]) liste.push(a[k]); }
   if (t.loesung?.geschenk?.bild) liste.push(t.loesung.geschenk.bild);
   if (t.loesung?.audio) liste.push(t.loesung.audio);
@@ -137,7 +153,7 @@ function pruefe(n, t) {
   for (const k of ['titel', 'aufgabe']) if (!String(t[k] ?? '').trim()) fehler.push(`${k} ist leer`);
   const a = t.antwort || {};
   if (n !== 24 && a.typ !== 'deutung' && !String(t.loesung?.text ?? '').trim()) fehler.push('loesung.text ist leer');
-  const typen = ['freitext', 'auswahl', 'schaetzung', 'zuordnung', 'memory', 'bilder', 'finalcode', 'deutung', 'quiz', 'regler'];
+  const typen = ['freitext', 'auswahl', 'schaetzung', 'zuordnung', 'memory', 'bilder', 'finalcode', 'deutung', 'quiz', 'regler', 'linien'];
   if (!typen.includes(a.typ)) fehler.push(`antwort.typ muss einer von ${typen.join('/')} sein`);
   const liste = (x) => (Array.isArray(x) ? x : x ? [x] : []);
   if (a.typ === 'freitext' && Array.isArray(a.felder)) {
@@ -169,6 +185,13 @@ function pruefe(n, t) {
     for (const [i, w] of (a.werke || []).entries()) {
       if (!w?.bild) fehler.push(`antwort.werke[${i}].bild fehlt`);
       if (!(w?.optionen || []).includes(w?.richtig)) fehler.push(`antwort.werke[${i}].richtig muss genau einer der Optionen entsprechen`);
+    }
+  }
+  if (a.typ === 'linien') {
+    if ((a.paare || []).length < 3) fehler.push('Linien-Zuordnung braucht mindestens 3 Paare');
+    for (const [i, p] of (a.paare || []).entries()) {
+      if (!String(p?.name ?? '').trim() || !String(p?.marotte ?? '').trim()) fehler.push(`antwort.paare[${i}] braucht name und marotte`);
+      else if (!p.bild && !portraetDatei(n, p.name)) fehler.push(`Porträt für „${p.name}“ fehlt: eine Bilddatei mit dem Namen im Dateinamen in private/medien/tuer-${nn(n)}/ ablegen`);
     }
   }
   if (a.typ === 'memory' && (a.paare || []).length < 2) fehler.push('Memory braucht mindestens 2 Paare');
@@ -382,6 +405,26 @@ async function baueTuer(n, t) {
       oeffentlich = { typ: 'quiz', frage: a.frage || '', werke, bestaetigung: nurText(a.bestaetigung), falsch: nurText(t.falschMeldungen), ton };
       break;
     }
+    case 'linien': {
+      // Feste, neutrale Kennungen m1…mN und feste Anzeigereihenfolge (aus Tür + Text abgeleitet, damit Neu-Bauen
+      // den gespeicherten Fortschritt erhält). Weder Kennung noch Reihenfolge entsprechen der Lösungsreihenfolge.
+      const N = a.paare.length;
+      const h = (s) => createHash('sha256').update(s).digest('hex');
+      let salz = 0, ids, anzeige;
+      for (;;) {
+        const nachId = a.paare.map((p, i) => [h(`id|${n}|${salz}|${p.marotte}`), i]).sort((x, y) => (x[0] < y[0] ? -1 : 1));
+        ids = new Array(N); nachId.forEach(([, i], k) => { ids[i] = `m${k + 1}`; });
+        anzeige = a.paare.map((p, i) => [h(`ord|${n}|${salz}|${p.marotte}`), i]).sort((x, y) => (x[0] < y[0] ? -1 : 1)).map((x) => x[1]);
+        const fest = (arr) => arr.filter((v, i) => v === i).length;
+        if (fest(ids.map((x) => Number(x.slice(1)) - 1)) <= 1 && fest(anzeige) <= 1) break;
+        salz++;
+      }
+      const personen = [];
+      for (const p of a.paare) personen.push({ name: p.name, bild: await bildDataUrl(p.bild ? M(p.bild) : portraetDatei(n, p.name), 200, 78) });
+      teile.push({ varianten: [antwortString.wahl(ids.join('-'))], iter: ITER_CODE });
+      oeffentlich = { typ: 'linien', frage: a.frage || '', personen, marotten: anzeige.map((i) => ({ id: ids[i], text: a.paare[i].marotte })) };
+      break;
+    }
     case 'bilder': {
       const bilder = [];
       for (const b of a.bilder) {
@@ -429,6 +472,7 @@ async function baueTuer(n, t) {
   }
   const loesung = {
     text: l.text || '',
+    titel: l.titel || undefined,
     link: l.link?.url ? { url: l.link.url, text: l.link.text || 'Zum Nachlesen' } : null,
     youtube: l.youtube || null,
     audio: l.audio ? dateiDataUrl(n, M(l.audio)) : null,
@@ -491,6 +535,7 @@ function geheimnisse(n, t) {
   if (a.typ === 'bilder') for (const b of a.bilder || []) for (const f of a.felder || []) g.push(...liste(b.antworten?.[f]));
   const l = t.loesung || {};
   if (l.text) g.push(l.text.slice(0, 40));
+  if (l.titel) g.push(l.titel);
   if (l.link?.url) g.push(l.link.url);
   if (a.typ === 'deutung') for (const f of a.felder || []) if (f?.meins) g.push(String(f.meins).slice(0, 40));
   if (l.geschenk?.text) g.push(l.geschenk.text.slice(0, 40));
