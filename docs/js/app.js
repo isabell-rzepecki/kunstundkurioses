@@ -1,5 +1,5 @@
-import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=e6806ff6';
-import { baueMedien, baueAntwort, el, tonEntsperren, hintergrundMusik } from './aufgaben.js?v=e6806ff6';
+import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=0820952d';
+import { baueMedien, baueAntwort, el, tonEntsperren, hintergrundMusik } from './aufgaben.js?v=0820952d';
 
 // ------------------------------------------------------------ Saalplan
 // Bewusst gemischte Reihenfolge; g = Format (b = breit, h = hoch, g = groß)
@@ -239,11 +239,6 @@ async function oeffneTuer(n) {
     const r = await versucheLoesung(n, meta, FORTSCHRITT[n].a).catch(() => ({ ok: false }));
     if (r.ok) {
       aufgabeBox.classList.add('eingeklappt');
-      // Linien-Zuordnung: die gelösten Verbindungen bleiben sichtbar
-      if (aufgabe.antwort?.typ === 'linien') {
-        const fertig = baueAntwort(aufgabe.antwort, { teilPruefen: async () => null, teilExtra: async () => null, absenden: () => {}, zeigeGross });
-        inhalt.append(fertig.el); fertig.zeigeGeloest?.(FORTSCHRITT[n].a);
-      }
       inhalt.append(loesungsBox);
       zeigeLoesung(n, r.loesung, loesungsBox, false, FORTSCHRITT[n].a);
       return;
@@ -267,7 +262,7 @@ async function oeffneTuer(n) {
         FORTSCHRITT[n] = { a: antworten, t: Date.now() };
         speichereFortschritt(FORTSCHRITT);
         meldung.textContent = '';
-        if (antwort.zeigeGeloest) antwort.zeigeGeloest(antworten); else antwort.el.remove();
+        antwort.el.remove();
         meldung.remove();
         aufgabeBox.classList.add('eingeklappt');
         inhalt.append(loesungsBox);
