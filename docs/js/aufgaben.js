@@ -1,6 +1,6 @@
 // Wiederverwendbare Bausteine: Medien (Bild, Audio, Video, YouTube, Zoom, Hinweise)
 // und Antwort-Typen (Freitext, Auswahl, Schätzung, Zuordnung, Memory, Bilder, Finalcode).
-import { antwortString } from './kern.js?v=0820952d';
+import { antwortString } from './kern.js?v=5f4a4b94';
 
 export function el(tag, attrs = {}, ...kinder) {
   const e = document.createElement(tag);
@@ -501,14 +501,17 @@ export function baueAntwort(def, { teilPruefen, teilExtra, absenden, zeigeGross 
       let pruefe = false;
       const zeige = async (i) => {
         if (i >= n) { ton.beenden(); absenden(antworten); return; }
-        stand.textContent = `Werk ${i + 1} von ${n}`;
+        const wort = def.wort || 'Werk';
+        stand.textContent = `${wort} ${i + 1} von ${n}`;
         balken.firstChild.style.width = `${(i / n) * 100}%`;
         const w = def.werke[i];
-        const img = el('img', { src: w.src, alt: `Werk ${i + 1}` });
+        const img = el('img', { src: w.src, alt: `${wort} ${i + 1} von ${n}` });
         img.addEventListener('click', () => zeigeGross(w.src));
-        const liste = el('div', { class: 'optionen quiz-optionen' });
+        const liste = el('div', { class: `optionen quiz-optionen${def.optionenFest && w.optionen.length === 2 ? ' quiz-zwei' : ''}` });
         w.optionen.forEach((o, j) => {
-          const b = el('button', { type: 'button', class: 'option' }, el('span', { class: 'option-buchstabe' }, String.fromCharCode(65 + j)), el('span', {}, o));
+          const b = def.optionenFest && w.optionen.length === 2
+            ? el('button', { type: 'button', class: `option quiz-gross quiz-gross-${j}` }, el('span', {}, o))
+            : el('button', { type: 'button', class: 'option' }, el('span', { class: 'option-buchstabe' }, String.fromCharCode(65 + j)), el('span', {}, o));
           b.addEventListener('click', async () => {
             if (pruefe || b.classList.contains('quiz-falsch')) return;
             pruefe = true;
@@ -523,9 +526,10 @@ export function baueAntwort(def, { teilPruefen, teilExtra, absenden, zeigeGross 
               liste.querySelectorAll('.option').forEach((x) => { x.disabled = true; });
               balken.firstChild.style.width = `${((i + 1) / n) * 100}%`;
               meldung.className = 'quiz-meldung richtig';
-              meldung.textContent = i < n - 1 ? zufall(def.bestaetigung?.length ? def.bestaetigung : ['Richtig!']) : 'Richtig!';
-              meldung.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-              setTimeout(() => { pruefe = false; meldung.textContent = ''; meldung.className = 'quiz-meldung'; zeige(i + 1); }, i < n - 1 ? 1600 : 900);
+              // ohneKommentar: kein Bestätigungssatz, gleich weiter zum nächsten Bild
+              meldung.textContent = def.ohneKommentar ? '' : i < n - 1 ? zufall(def.bestaetigung?.length ? def.bestaetigung : ['Richtig!']) : 'Richtig!';
+              if (!def.ohneKommentar) meldung.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+              setTimeout(() => { pruefe = false; meldung.textContent = ''; meldung.className = 'quiz-meldung'; zeige(i + 1); }, def.ohneKommentar ? 650 : i < n - 1 ? 1600 : 900);
             } else {
               b.classList.add('quiz-falsch');
               ton.falsch();
@@ -898,7 +902,7 @@ function quizTon(dateien, wurzel) {
     const t = ctx.currentTime; m.gesamt.gain.cancelScheduledValues(t); m.gesamt.gain.setValueAtTime(Math.max(m.gesamt.gain.value, 0.0001), t); m.gesamt.gain.exponentialRampToValueAtTime(0.0001, t + (sanft ? 1.5 : 0.2));
     setTimeout(() => m.gesamt.disconnect(), sanft ? 1700 : 300);
   }
-  const musikAn = () => { if (!an || beendet) return; if (musikDatei) musikDatei.play().catch(() => {}); else musikStart(); };
+  const musikAn = () => { if (!an || beendet || dateien.ohneMusik) return; if (musikDatei) musikDatei.play().catch(() => {}); else musikStart(); };
 
   const knopf = el('button', { type: 'button', class: 'ton-knopf', 'aria-pressed': String(an) });
   const beschriften = () => { knopf.textContent = an ? '🔊 Ton an' : '🔇 Ton aus'; knopf.setAttribute('aria-pressed', String(an)); };

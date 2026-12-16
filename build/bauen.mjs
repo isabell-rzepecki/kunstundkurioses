@@ -396,13 +396,16 @@ async function baueTuer(n, t) {
       // Ein Werk nach dem anderen; jedes Werk ist ein eigener Teil, Optionen gemischt
       const werke = [];
       for (const w of a.werke) {
-        werke.push({ src: await bildDataUrl(M(w.bild), 1400), optionen: mische(w.optionen) });
+        // optionenFest: Knöpfe immer in derselben Reihenfolge (z. B. „Kunst“ | „Kann weg“)
+        werke.push({ src: await bildDataUrl(M(w.bild), a.bildGroesse || 1400), optionen: a.optionenFest ? [...w.optionen] : mische(w.optionen) });
         teile.push({ varianten: [antwortString.wahl(w.richtig)], iter: ITER_WAHL });
       }
       const nurText = (x) => (Array.isArray(x) ? x.filter((s) => typeof s === 'string' && s.trim()) : []);
       const ton = {};
       for (const k of ['musik', 'tonRichtig', 'tonFalsch']) if (a[k]) ton[k] = dateiDataUrl(n, M(a[k]));
-      oeffentlich = { typ: 'quiz', frage: a.frage || '', werke, bestaetigung: nurText(a.bestaetigung), falsch: nurText(t.falschMeldungen), ton };
+      if (a.ohneMusik) ton.ohneMusik = true;
+      oeffentlich = { typ: 'quiz', frage: a.frage || '', werke, bestaetigung: nurText(a.bestaetigung), falsch: nurText(t.falschMeldungen), ton,
+        wort: a.wort || undefined, ohneKommentar: a.ohneKommentar ? true : undefined, optionenFest: a.optionenFest ? true : undefined };
       break;
     }
     case 'linien': {
@@ -469,7 +472,7 @@ async function baueTuer(n, t) {
   const l = t.loesung || {};
   const loesungBilder = [];
   for (const b of Array.isArray(l.bilder) ? l.bilder : []) {
-    if (b?.datei) loesungBilder.push({ src: await bildDataUrl(M(b.datei), 1400), unterschrift: b.unterschrift || '' });
+    if (b?.datei) loesungBilder.push({ src: await bildDataUrl(M(b.datei), l.galerie ? 1600 : 1400, l.galerie ? 82 : 80), unterschrift: b.unterschrift || '' });
   }
   const loesung = {
     text: l.text || '',
@@ -479,6 +482,7 @@ async function baueTuer(n, t) {
     audio: l.audio ? dateiDataUrl(n, M(l.audio)) : null,
     bilder: loesungBilder.length ? loesungBilder : undefined,
     textZuerst: l.textZuerst === true ? true : undefined,
+    galerie: l.galerie === true ? true : undefined,
     vergleich: a.typ === 'deutung' ? a.felder.map((f) => ({ name: f.name, meins: f.meins })) : undefined,
     foto: maylaDatei(n) ? await bildDataUrl(maylaDatei(n), 2000, 85) : null,
     geschenk: l.geschenk ? {
@@ -585,7 +589,8 @@ async function main() {
     const h = createHash('sha256').update(BUILD_VERSION).update(roh);
     // Türen mit Funktionen, die ältere Bauprogramme ignoriert haben, sicher neu bauen
     if (t.antwort?.typ === 'zuordnung' && Array.isArray(t.antwort.beschreibungen)) h.update('beschreibungen-v1');
-    if (t.antwort?.typ === 'linien') h.update('linien-v3'); // größere Porträts
+    if (t.antwort?.typ === 'linien') h.update('linien-v3');
+    if (t.antwort?.typ === 'quiz' && (t.antwort.optionenFest || t.loesung?.galerie)) h.update('quiz-fest-v1'); // größere Porträts
     for (const f of [...referenzierteDateien(n, t), maylaDatei(n)].filter(Boolean)) h.update(f).update(fs.readFileSync(f));
     const hash = h.digest('hex').slice(0, 12);
     if (!NEU && cache[n] === hash && veroeffentlicht) { zeilen.push([n, 'gleich', []]); continue; }

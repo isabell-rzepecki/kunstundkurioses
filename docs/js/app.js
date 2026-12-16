@@ -1,5 +1,5 @@
-import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=0820952d';
-import { baueMedien, baueAntwort, el, tonEntsperren, hintergrundMusik } from './aufgaben.js?v=0820952d';
+import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=5f4a4b94';
+import { baueMedien, baueAntwort, el, tonEntsperren, hintergrundMusik } from './aufgaben.js?v=5f4a4b94';
 
 // ------------------------------------------------------------ Saalplan
 // Bewusst gemischte Reihenfolge; g = Format (b = breit, h = hoch, g = groß)
@@ -358,7 +358,20 @@ function zeigeLoesung(n, l, box, frisch, antworten = []) {
     if (p.textContent.trim() !== '[[youtube]]') continue;
     p.replaceWith(baueMedien([{ typ: 'youtube', id: l.youtube }], zeigeGross)); ytPlatz = true; break;
   }
-  for (const b of l.bilder || []) {
+  // galerie: Lösungsbilder als kleine Galerie – an der Stelle [[bilder]] im Text, sonst am Ende
+  let galerieGesetzt = false;
+  if (l.galerie && l.bilder?.length) {
+    const g = el('div', { class: 'loesung-galerie' });
+    for (const b of l.bilder) {
+      const img = el('img', { src: b.src, alt: b.unterschrift || '', loading: 'lazy' });
+      img.addEventListener('click', () => zeigeGross(b.src));
+      g.append(el('figure', {}, img, b.unterschrift ? el('figcaption', {}, zeile(b.unterschrift)) : ''));
+    }
+    const platz = [...box.querySelectorAll('.loesung-text > p')].find((p) => p.textContent.trim() === '[[bilder]]');
+    if (platz) platz.replaceWith(g); else box.append(g);
+    galerieGesetzt = true;
+  }
+  for (const b of galerieGesetzt ? [] : l.bilder || []) {
     const fig = el('figure', { class: 'loesung-bild' }, el('img', { src: b.src, alt: b.unterschrift || 'Bild zur Auflösung' }));
     if (b.unterschrift) fig.append(el('figcaption', {}, b.unterschrift));
     fig.addEventListener('click', () => zeigeGross(b.src));
