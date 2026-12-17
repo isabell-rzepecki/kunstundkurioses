@@ -1,6 +1,6 @@
 // Wiederverwendbare Bausteine: Medien (Bild, Audio, Video, YouTube, Zoom, Hinweise)
 // und Antwort-Typen (Freitext, Auswahl, Schätzung, Zuordnung, Memory, Bilder, Finalcode).
-import { antwortString } from './kern.js?v=5f4a4b94';
+import { antwortString } from './kern.js?v=5da44cda';
 
 export function el(tag, attrs = {}, ...kinder) {
   const e = document.createElement(tag);
@@ -227,6 +227,45 @@ export function baueAntwort(def, { teilPruefen, teilExtra, absenden, zeigeGross 
       form.append(liste);
       hinweisLeer = 'Bitte ordne zuerst alles zu.';
       sammeln = () => (selects.some((s) => !s.value) ? null : selects.map((s) => antwortString.wahl(s.value)));
+      break;
+    }
+    case 'wahrfalsch': {
+      // Alle Aussagen auf einmal markieren; geprüft wird nur die Gesamtlösung
+      const N = def.aussagen.length;
+      const speicher = 'kuk.wahr.' + Array.from(def.aussagen.join('|')).reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36);
+      let wahl = [];
+      try { wahl = JSON.parse(localStorage.getItem(speicher) || '[]'); } catch { /* egal */ }
+      if (!Array.isArray(wahl)) wahl = [];
+      wahl = def.aussagen.map((_, i) => (wahl[i] === 'W' || wahl[i] === 'E' ? wahl[i] : null));
+      const status = el('p', { class: 'antwort-klein wahr-status', role: 'status' });
+      const liste = el('ol', { class: 'wahr-liste' });
+      const aktualisieren = () => {
+        const zahl = wahl.filter(Boolean).length;
+        status.textContent = zahl === N ? 'Alles markiert – jetzt prüfen!' : `${zahl} von ${N} Geschichten markiert`;
+        knopf.disabled = zahl < N;
+        try { localStorage.setItem(speicher, JSON.stringify(wahl)); } catch { /* egal */ }
+      };
+      def.aussagen.forEach((text, i) => {
+        const knoepfe = el('div', { class: 'wahr-knoepfe', role: 'radiogroup', 'aria-label': `Geschichte ${i + 1}` });
+        const karte = el('li', { class: 'wahr-karte' }, el('span', { class: 'wahr-nr' }, String(i + 1)), el('p', { class: 'wahr-text' }, text), knoepfe);
+        ['W', 'E'].forEach((code, j) => {
+          const b = el('button', { type: 'button', class: `wahr-knopf wahr-knopf-${code}`, role: 'radio', 'aria-checked': String(wahl[i] === code) }, def.optionen[j]);
+          b.addEventListener('click', () => {
+            wahl[i] = code;
+            knoepfe.querySelectorAll('.wahr-knopf').forEach((x) => x.setAttribute('aria-checked', String(x === b)));
+            karte.dataset.wahl = code;
+            aktualisieren();
+          });
+          knoepfe.append(b);
+        });
+        if (wahl[i]) karte.dataset.wahl = wahl[i];
+        liste.append(karte);
+      });
+      form.append(liste, status);
+      hinweisLeer = 'Bitte markiere zuerst alle Geschichten.';
+      sammeln = () => (wahl.some((x) => !x) ? null : [antwortString.wahl(wahl.join(''))]);
+      nachSperren = () => { knopf.disabled = wahl.some((x) => !x); };
+      aktualisieren();
       break;
     }
     case 'linien': {

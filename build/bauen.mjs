@@ -153,7 +153,7 @@ function pruefe(n, t) {
   for (const k of ['titel', 'aufgabe']) if (!String(t[k] ?? '').trim()) fehler.push(`${k} ist leer`);
   const a = t.antwort || {};
   if (n !== 24 && a.typ !== 'deutung' && !String(t.loesung?.text ?? '').trim()) fehler.push('loesung.text ist leer');
-  const typen = ['freitext', 'auswahl', 'schaetzung', 'zuordnung', 'memory', 'bilder', 'finalcode', 'deutung', 'quiz', 'regler', 'linien'];
+  const typen = ['freitext', 'auswahl', 'schaetzung', 'zuordnung', 'memory', 'bilder', 'finalcode', 'deutung', 'quiz', 'regler', 'linien', 'wahrfalsch'];
   if (!typen.includes(a.typ)) fehler.push(`antwort.typ muss einer von ${typen.join('/')} sein`);
   const liste = (x) => (Array.isArray(x) ? x : x ? [x] : []);
   if (a.typ === 'freitext' && Array.isArray(a.felder)) {
@@ -193,6 +193,11 @@ function pruefe(n, t) {
       if (!String(p?.name ?? '').trim() || !String(p?.marotte ?? '').trim()) fehler.push(`antwort.paare[${i}] braucht name und marotte`);
       else if (!p.bild && !portraetDatei(n, p.name)) fehler.push(`Porträt für „${p.name}“ fehlt: eine Bilddatei mit dem Namen im Dateinamen in private/medien/tuer-${nn(n)}/ ablegen`);
     }
+  }
+  if (a.typ === 'wahrfalsch') {
+    if ((a.aussagen || []).length < 2) fehler.push('antwort.aussagen braucht mindestens 2 Einträge');
+    for (const [i, x] of (a.aussagen || []).entries())
+      if (!String(x?.text ?? '').trim() || typeof x?.wahr !== 'boolean') fehler.push(`antwort.aussagen[${i}] braucht text und "wahr": true oder false`);
   }
   if (a.typ === 'memory' && (a.paare || []).length < 2) fehler.push('Memory braucht mindestens 2 Paare');
   if (a.typ === 'bilder') {
@@ -406,6 +411,14 @@ async function baueTuer(n, t) {
       if (a.ohneMusik) ton.ohneMusik = true;
       oeffentlich = { typ: 'quiz', frage: a.frage || '', werke, bestaetigung: nurText(a.bestaetigung), falsch: nurText(t.falschMeldungen), ton,
         wort: a.wort || undefined, ohneKommentar: a.ohneKommentar ? true : undefined, optionenFest: a.optionenFest ? true : undefined };
+      break;
+    }
+    case 'wahrfalsch': {
+      // Nur die Gesamtlösung wird geprüft: ein einziger Teil, Schlüssel = Kette aller Antworten (W/E)
+      const optionen = a.optionen || ['Wahr', 'Erfunden'];
+      const kette = a.aussagen.map((x) => (x.wahr ? 'W' : 'E')).join('');
+      teile.push({ varianten: [antwortString.wahl(kette)], iter: ITER_CODE });
+      oeffentlich = { typ: 'wahrfalsch', frage: a.frage || '', optionen, aussagen: a.aussagen.map((x) => x.text) };
       break;
     }
     case 'linien': {
