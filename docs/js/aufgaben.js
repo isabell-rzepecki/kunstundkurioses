@@ -1,6 +1,6 @@
 // Wiederverwendbare Bausteine: Medien (Bild, Audio, Video, YouTube, Zoom, Hinweise)
 // und Antwort-Typen (Freitext, Auswahl, Schätzung, Zuordnung, Memory, Bilder, Finalcode).
-import { antwortString } from './kern.js?v=0e90c5a5';
+import { antwortString } from './kern.js?v=a4c797db';
 
 export function el(tag, attrs = {}, ...kinder) {
   const e = document.createElement(tag);
@@ -242,10 +242,13 @@ export function baueAntwort(def, { teilPruefen, teilExtra, absenden, zeigeGross 
       const oben = el('div', { class: 'ziehen-werke' });
       const unten = el('div', { class: 'ziehen-stile' });
       const brett = el('div', { class: 'ziehen-brett' }, oben, unten);
+      // Langes Drücken: kein „Bild speichern“-Menü (Android/iOS), das das Ziehen unterbricht
+      brett.addEventListener('contextmenu', (e) => e.preventDefault());
+      brett.addEventListener('dragstart', (e) => e.preventDefault());
       const kacheln = def.werke.map((w, i) => {
         const lupe = el('button', { type: 'button', class: 'ziehen-lupe', 'aria-label': `Werk ${i + 1} groß ansehen` }, '🔍');
-        lupe.addEventListener('pointerdown', (e) => e.stopPropagation());
-        lupe.addEventListener('click', (e) => { e.stopPropagation(); zeigeGross(w.gross); });
+        // Lupe: Antippen ohne Bewegung = groß ansehen; wer auf der Lupe losdrückt und zieht, zieht das Bild
+        lupe.addEventListener('click', (e) => { e.stopPropagation(); if (e.detail === 0) zeigeGross(w.gross); });
         const k = el('div', { class: 'ziehen-werk', 'data-i': String(i), role: 'button', tabindex: '0', 'aria-label': `Werk ${i + 1}` },
           el('img', { src: w.klein, alt: `Werk ${i + 1}`, draggable: 'false' }), el('span', { class: 'ziehen-nr' }, `Werk ${i + 1}`), lupe);
         const platz = el('div', { class: 'ziehen-platz' }, k);
@@ -274,7 +277,7 @@ export function baueAntwort(def, { teilPruefen, teilExtra, absenden, zeigeGross 
         const k = kacheln[i];
         k.classList.remove('gewaehlt'); k.classList.add('fest'); k.removeAttribute('tabindex');
         f.classList.add('richtig');
-        const mini = el('img', { src: def.werke[i].klein, alt: `Werk ${i + 1}` });
+        const mini = el('img', { src: def.werke[i].klein, alt: `Werk ${i + 1}`, draggable: 'false' });
         mini.addEventListener('click', (e) => { e.stopPropagation(); zeigeGross(def.werke[i].gross); });
         f.querySelector('.ziehen-ablage').replaceChildren(mini);
         if (animiert) { feenstaub(f, 22); f.animate([{ transform: 'scale(1.06)' }, { transform: 'none' }], { duration: 300, easing: 'ease-out' }); }
@@ -300,6 +303,7 @@ export function baueAntwort(def, { teilPruefen, teilExtra, absenden, zeigeGross 
           }
         } else {
           ton.falsch();
+          try { navigator.vibrate?.(80); } catch { /* iOS: gibt es nicht */ }
           f.classList.remove('falsch'); void f.offsetWidth; f.classList.add('falsch');
           setTimeout(() => f.classList.remove('falsch'), 600);
           const wackler = flieger || kacheln[i];
@@ -316,9 +320,11 @@ export function baueAntwort(def, { teilPruefen, teilExtra, absenden, zeigeGross 
       };
       // Ziehen mit Pointer Events
       kacheln.forEach((k, i) => {
-        let start = null, flieger = null, ueber = null, versatz = null;
+        let start = null, flieger = null, ueber = null, versatz = null, aufLupe = false;
         const unterFinger = (x, y) => document.elementFromPoint(x, y)?.closest?.('.ziehen-feld') || null;
         k.addEventListener('pointerdown', (e) => {
+          aufLupe = !!e.target.closest?.('.ziehen-lupe');
+          if (aufLupe && (fertig || antworten[i])) return;
           if (fertig || antworten[i] || e.button > 0) return;
           start = { x: e.clientX, y: e.clientY, id: e.pointerId };
           k.setPointerCapture(e.pointerId);
@@ -345,7 +351,7 @@ export function baueAntwort(def, { teilPruefen, teilExtra, absenden, zeigeGross 
           start = null;
           ueber?.classList.remove('ueber');
           const f = ueber; ueber = null;
-          if (!flieger) { if (!abbruch) waehle(i); return; }
+          if (!flieger) { if (!abbruch) { if (aufLupe) zeigeGross(def.werke[i].gross); else waehle(i); } return; }
           const fl = flieger; flieger = null;
           if (f && !abbruch) await ablegen(i, f.dataset.id, fl); else await zurueck(fl, k);
           if (antworten[i]) k.classList.remove('unterwegs');

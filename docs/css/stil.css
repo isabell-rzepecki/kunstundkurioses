@@ -548,14 +548,15 @@ video { width: 100%; border: var(--rand); background: #000; }
 .wahr-karte[data-wahl] .wahr-knopf[aria-checked="false"] { opacity: .55; }
 
 /* Ziehen: Werke oben (4 × 2), Stilfelder unten (2 × 4) */
-.ziehen-brett { display: grid; gap: 14px; margin: 8px 0 4px; user-select: none; -webkit-user-select: none; }
+.ziehen-brett { display: grid; gap: 14px; margin: 8px 0 4px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.ziehen-brett img { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }
 .ziehen-werke { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .ziehen-platz { aspect-ratio: 1; border: 2px dashed #b9b2a2; border-radius: 8px; min-width: 0; }
 .ziehen-werk { position: relative; width: 100%; height: 100%; border: var(--rand); border-radius: 8px; overflow: hidden; background: #fff; box-shadow: 3px 3px 0 var(--tinte);
   touch-action: none; cursor: grab; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 .ziehen-werk img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; -webkit-user-drag: none; }
-.ziehen-nr { position: absolute; left: 4px; bottom: 4px; font: 700 10px/1 var(--mono); background: rgba(20, 20, 20, .8); color: #fff; padding: 3px 5px; border-radius: 4px; pointer-events: none; }
-.ziehen-lupe { position: absolute; top: 3px; right: 3px; width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--tinte); background: #fff; font-size: 13px; line-height: 1; padding: 0; display: grid; place-items: center; cursor: zoom-in; }
+.ziehen-nr { position: absolute; left: 4px; bottom: 4px; font: 700 clamp(8px, 2.6vw, 10px)/1 var(--mono); background: rgba(20, 20, 20, .8); color: #fff; padding: 3px 5px; border-radius: 4px; pointer-events: none; }
+.ziehen-lupe { position: absolute; top: 3px; right: 3px; width: clamp(20px, 34%, 30px); height: auto; aspect-ratio: 1; border-radius: 50%; border: 2px solid var(--tinte); background: #fff; font-size: clamp(10px, 3.2vw, 13px); line-height: 1; padding: 0; display: grid; place-items: center; cursor: zoom-in; }
 .ziehen-werk.gewaehlt { outline: 4px solid #ffd400; outline-offset: 1px; transform: translateY(-3px); }
 .ziehen-werk.unterwegs { opacity: .25; }
 .ziehen-werk.fest { visibility: hidden; }
