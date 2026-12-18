@@ -1,6 +1,6 @@
 // Wiederverwendbare Bausteine: Medien (Bild, Audio, Video, YouTube, Zoom, Hinweise)
 // und Antwort-Typen (Freitext, Auswahl, Schätzung, Zuordnung, Memory, Bilder, Finalcode).
-import { antwortString } from './kern.js?v=5da44cda';
+import { antwortString } from './kern.js?v=b2f6e89d';
 
 export function el(tag, attrs = {}, ...kinder) {
   const e = document.createElement(tag);
@@ -263,7 +263,7 @@ export function baueAntwort(def, { teilPruefen, teilExtra, absenden, zeigeGross 
       });
       form.append(liste, status);
       hinweisLeer = 'Bitte markiere zuerst alle Geschichten.';
-      sammeln = () => (wahl.some((x) => !x) ? null : [antwortString.wahl(wahl.join(''))]);
+      sammeln = () => (wahl.some((x) => !x) ? null : wahl.map((x) => antwortString.wahl(x)));
       nachSperren = () => { knopf.disabled = wahl.some((x) => !x); };
       aktualisieren();
       break;

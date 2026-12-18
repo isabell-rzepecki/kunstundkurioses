@@ -414,10 +414,9 @@ async function baueTuer(n, t) {
       break;
     }
     case 'wahrfalsch': {
-      // Nur die Gesamtlösung wird geprüft: ein einziger Teil, Schlüssel = Kette aller Antworten (W/E)
+      // Ein Teil pro Aussage: so kann die Seite nach dem Prüfen sagen, wie viele stimmen (aber nicht welche)
       const optionen = a.optionen || ['Wahr', 'Erfunden'];
-      const kette = a.aussagen.map((x) => (x.wahr ? 'W' : 'E')).join('');
-      teile.push({ varianten: [antwortString.wahl(kette)], iter: ITER_CODE });
+      for (const x of a.aussagen) teile.push({ varianten: [antwortString.wahl(x.wahr ? 'W' : 'E')], iter: ITER_WAHL });
       oeffentlich = { typ: 'wahrfalsch', frage: a.frage || '', optionen, aussagen: a.aussagen.map((x) => x.text) };
       break;
     }
@@ -603,6 +602,7 @@ async function main() {
     // Türen mit Funktionen, die ältere Bauprogramme ignoriert haben, sicher neu bauen
     if (t.antwort?.typ === 'zuordnung' && Array.isArray(t.antwort.beschreibungen)) h.update('beschreibungen-v1');
     if (t.antwort?.typ === 'linien') h.update('linien-v3');
+    if (t.antwort?.typ === 'wahrfalsch') h.update('wahrfalsch-v2');
     if (t.antwort?.typ === 'quiz' && (t.antwort.optionenFest || t.loesung?.galerie)) h.update('quiz-fest-v1'); // größere Porträts
     for (const f of [...referenzierteDateien(n, t), maylaDatei(n)].filter(Boolean)) h.update(f).update(fs.readFileSync(f));
     const hash = h.digest('hex').slice(0, 12);
