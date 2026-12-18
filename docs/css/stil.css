@@ -546,3 +546,42 @@ video { width: 100%; border: var(--rand); background: #000; }
 .wahr-knopf-E[aria-checked="true"] { background: var(--pink); }
 .wahr-knopf[aria-checked="true"]::before { content: '✓ '; }
 .wahr-karte[data-wahl] .wahr-knopf[aria-checked="false"] { opacity: .55; }
+
+/* Ziehen: Werke oben (4 × 2), Stilfelder unten (2 × 4) */
+.ziehen-brett { display: grid; gap: 14px; margin: 8px 0 4px; user-select: none; -webkit-user-select: none; }
+.ziehen-werke { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.ziehen-platz { aspect-ratio: 1; border: 2px dashed #b9b2a2; border-radius: 8px; min-width: 0; }
+.ziehen-werk { position: relative; width: 100%; height: 100%; border: var(--rand); border-radius: 8px; overflow: hidden; background: #fff; box-shadow: 3px 3px 0 var(--tinte);
+  touch-action: none; cursor: grab; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.ziehen-werk img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; -webkit-user-drag: none; }
+.ziehen-nr { position: absolute; left: 4px; bottom: 4px; font: 700 10px/1 var(--mono); background: rgba(20, 20, 20, .8); color: #fff; padding: 3px 5px; border-radius: 4px; pointer-events: none; }
+.ziehen-lupe { position: absolute; top: 3px; right: 3px; width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--tinte); background: #fff; font-size: 13px; line-height: 1; padding: 0; display: grid; place-items: center; cursor: zoom-in; }
+.ziehen-werk.gewaehlt { outline: 4px solid #ffd400; outline-offset: 1px; transform: translateY(-3px); }
+.ziehen-werk.unterwegs { opacity: .25; }
+.ziehen-werk.fest { visibility: hidden; }
+.ziehen-flieger { position: fixed; z-index: 1000; pointer-events: none; transform-origin: center; box-shadow: 0 14px 30px rgba(0, 0, 0, .35), 3px 3px 0 var(--tinte); cursor: grabbing; }
+.ziehen-flieger .ziehen-lupe { display: none; }
+.ziehen-stile { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ziehen-feld { position: relative; display: flex; align-items: center; gap: 8px; min-height: 58px; padding: 6px 8px; background: #fff; border: var(--rand); border-radius: 8px; box-shadow: 3px 3px 0 var(--tinte);
+  font: 700 13.5px/1.2 var(--text); hyphens: auto; overflow-wrap: break-word; min-width: 0; cursor: pointer; transition: background .15s, transform .1s; }
+.ziehen-stilname { flex: 1; min-width: 0; }
+.ziehen-ablage { flex: none; width: 44px; height: 44px; border: 2px dashed #c9c2b2; border-radius: 6px; overflow: hidden; }
+.ziehen-ablage img { width: 100%; height: 100%; object-fit: cover; display: block; cursor: zoom-in; }
+.ziehen-feld.ueber { background: #fff3b0; transform: scale(1.04); }
+.ziehen-feld.richtig { background: #c9f27a; cursor: default; }
+.ziehen-feld.richtig .ziehen-ablage { border: 2px solid var(--tinte); }
+.ziehen-feld.falsch { animation: feld-rot .6s ease; }
+@keyframes feld-rot { 0%, 100% { background: #fff; } 20%, 60% { background: #ff8a80; } 40%, 80% { background: #ffd2cc; } }
+@media (min-width: 640px) { .ziehen-werke { gap: 12px; } .ziehen-stile { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.feenstaub { position: fixed; inset: 0; pointer-events: none; z-index: 1001; overflow: hidden; }
+.feenstaub span { position: absolute; border-radius: 50%; box-shadow: 0 0 6px 2px rgba(255, 215, 0, .7); }
+.feenstaub span.stern { border-radius: 1px; transform: rotate(45deg); }
+
+/* Auflösung mit Abschnitten je Werk */
+.loesung-abschnitte { display: grid; gap: 14px; margin: 12px 0 18px; }
+.loesung-abschnitt { display: grid; grid-template-columns: 84px 1fr; gap: 12px; align-items: start; background: #fff; border: var(--rand); box-shadow: 3px 3px 0 var(--tinte); padding: 10px; border-radius: 8px; min-width: 0; }
+.loesung-abschnitt img { width: 84px; height: 84px; object-fit: cover; border: 2px solid var(--tinte); border-radius: 6px; cursor: zoom-in; }
+.loesung-abschnitt h4 { margin: 0 0 6px; font-size: 15px; line-height: 1.3; overflow-wrap: break-word; hyphens: auto; }
+.loesung-abschnitt .abschnitt-text p { margin: 0; font-size: 14.5px; line-height: 1.45; }
+.loesung-abschnitt > div { min-width: 0; }
+.leuchtkasten img { width: 100vw; transition: transform .1s; }

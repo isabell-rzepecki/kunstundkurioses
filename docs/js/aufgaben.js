@@ -1,6 +1,6 @@
 // Wiederverwendbare Bausteine: Medien (Bild, Audio, Video, YouTube, Zoom, Hinweise)
 // und Antwort-Typen (Freitext, Auswahl, Schätzung, Zuordnung, Memory, Bilder, Finalcode).
-import { antwortString } from './kern.js?v=b2f6e89d';
+import { antwortString } from './kern.js?v=0e90c5a5';
 
 export function el(tag, attrs = {}, ...kinder) {
   const e = document.createElement(tag);
@@ -227,6 +227,144 @@ export function baueAntwort(def, { teilPruefen, teilExtra, absenden, zeigeGross 
       form.append(liste);
       hinweisLeer = 'Bitte ordne zuerst alles zu.';
       sammeln = () => (selects.some((s) => !s.value) ? null : selects.map((s) => antwortString.wahl(s.value)));
+      break;
+    }
+    case 'ziehen': {
+      // Werke oben, Stilfelder unten. Ziehen per Pointer Events (kein HTML5-Drag&Drop, iOS-tauglich)
+      // oder antippen + Feld antippen. Jedes Ablegen wird sofort geprüft.
+      knopf.hidden = true;
+      const N = def.werke.length;
+      const antworten = new Array(N).fill(null);
+      const speicher = 'kuk.ziehen.' + Array.from(def.stile.map((x) => x.name).join('|')).reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36);
+      const ton = ziehenTon();
+      let gewaehlt = null, fertig = false, beschaeftigt = false;
+      const status = el('p', { class: 'antwort-klein ziehen-status', role: 'status' });
+      const oben = el('div', { class: 'ziehen-werke' });
+      const unten = el('div', { class: 'ziehen-stile' });
+      const brett = el('div', { class: 'ziehen-brett' }, oben, unten);
+      const kacheln = def.werke.map((w, i) => {
+        const lupe = el('button', { type: 'button', class: 'ziehen-lupe', 'aria-label': `Werk ${i + 1} groß ansehen` }, '🔍');
+        lupe.addEventListener('pointerdown', (e) => e.stopPropagation());
+        lupe.addEventListener('click', (e) => { e.stopPropagation(); zeigeGross(w.gross); });
+        const k = el('div', { class: 'ziehen-werk', 'data-i': String(i), role: 'button', tabindex: '0', 'aria-label': `Werk ${i + 1}` },
+          el('img', { src: w.klein, alt: `Werk ${i + 1}`, draggable: 'false' }), el('span', { class: 'ziehen-nr' }, `Werk ${i + 1}`), lupe);
+        const platz = el('div', { class: 'ziehen-platz' }, k);
+        oben.append(platz);
+        return k;
+      });
+      const felder = new Map();
+      for (const s of def.stile) {
+        const f = el('div', { class: 'ziehen-feld', 'data-id': s.id, role: 'button', tabindex: '0' }, el('span', { class: 'ziehen-stilname' }, s.name), el('span', { class: 'ziehen-ablage' }));
+        f.addEventListener('click', () => { if (gewaehlt != null) ablegen(gewaehlt, s.id, null); });
+        f.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && gewaehlt != null) { e.preventDefault(); ablegen(gewaehlt, s.id, null); } });
+        unten.append(f);
+        felder.set(s.id, f);
+      }
+      const aktualisieren = () => {
+        const z = antworten.filter(Boolean).length;
+        status.textContent = z === N ? 'Alles an seinem Platz!' : `${z} von ${N} Werken richtig einsortiert`;
+      };
+      const waehle = (i) => {
+        gewaehlt = gewaehlt === i ? null : i;
+        kacheln.forEach((k, j) => k.classList.toggle('gewaehlt', j === gewaehlt));
+      };
+      const einrasten = (i, id, animiert) => {
+        antworten[i] = antwortString.wahl(id);
+        const f = felder.get(id);
+        const k = kacheln[i];
+        k.classList.remove('gewaehlt'); k.classList.add('fest'); k.removeAttribute('tabindex');
+        f.classList.add('richtig');
+        const mini = el('img', { src: def.werke[i].klein, alt: `Werk ${i + 1}` });
+        mini.addEventListener('click', (e) => { e.stopPropagation(); zeigeGross(def.werke[i].gross); });
+        f.querySelector('.ziehen-ablage').replaceChildren(mini);
+        if (animiert) { feenstaub(f, 22); f.animate([{ transform: 'scale(1.06)' }, { transform: 'none' }], { duration: 300, easing: 'ease-out' }); }
+      };
+      const ablegen = async (i, id, flieger) => {
+        if (fertig || beschaeftigt || antworten[i]) return;
+        const f = felder.get(id);
+        beschaeftigt = true;
+        const ok = !f.classList.contains('richtig') && await teilPruefen(i, antwortString.wahl(id)).catch(() => null);
+        beschaeftigt = false;
+        gewaehlt = null; kacheln.forEach((k) => k.classList.remove('gewaehlt'));
+        if (ok) {
+          flieger?.remove();
+          einrasten(i, id, true);
+          ton.richtig();
+          try { localStorage.setItem(speicher, JSON.stringify(antworten.map((a) => a && a.replace(/^wahl:/, '')))); } catch { /* egal */ }
+          aktualisieren();
+          if (antworten.every(Boolean)) {
+            fertig = true;
+            feenstaub(brett, 90, true);
+            ton.fertig();
+            setTimeout(() => absenden([...antworten]), 1500);
+          }
+        } else {
+          ton.falsch();
+          f.classList.remove('falsch'); void f.offsetWidth; f.classList.add('falsch');
+          setTimeout(() => f.classList.remove('falsch'), 600);
+          const wackler = flieger || kacheln[i];
+          await wackler.animate([{ translate: '0 0' }, { translate: '-8px 0' }, { translate: '8px 0' }, { translate: '-6px 0' }, { translate: '6px 0' }, { translate: '0 0' }], { duration: 400, easing: 'ease-in-out' }).finished.catch(() => {});
+          if (flieger) await zurueck(flieger, kacheln[i]);
+        }
+      };
+      const zurueck = async (flieger, k) => {
+        const z = k.getBoundingClientRect();
+        await flieger.animate([{ transform: flieger.style.transform }, { transform: `translate(${z.left}px, ${z.top}px) scale(1)` }],
+          { duration: 280, easing: 'cubic-bezier(.4, 0, .2, 1)', fill: 'forwards' }).finished.catch(() => {});
+        flieger.remove();
+        k.classList.remove('unterwegs');
+      };
+      // Ziehen mit Pointer Events
+      kacheln.forEach((k, i) => {
+        let start = null, flieger = null, ueber = null, versatz = null;
+        const unterFinger = (x, y) => document.elementFromPoint(x, y)?.closest?.('.ziehen-feld') || null;
+        k.addEventListener('pointerdown', (e) => {
+          if (fertig || antworten[i] || e.button > 0) return;
+          start = { x: e.clientX, y: e.clientY, id: e.pointerId };
+          k.setPointerCapture(e.pointerId);
+        });
+        k.addEventListener('pointermove', (e) => {
+          if (!start || e.pointerId !== start.id) return;
+          if (!flieger) {
+            if (Math.hypot(e.clientX - start.x, e.clientY - start.y) < 8) return;
+            const r = k.getBoundingClientRect();
+            versatz = { x: start.x - r.left, y: start.y - r.top };
+            flieger = k.cloneNode(true);
+            flieger.classList.add('ziehen-flieger'); flieger.classList.remove('gewaehlt');
+            Object.assign(flieger.style, { width: `${r.width}px`, height: `${r.height}px`, left: '0px', top: '0px' });
+            (k.closest('dialog[open]') || document.body).append(flieger);
+            k.classList.add('unterwegs');
+            gewaehlt = null; kacheln.forEach((x) => x.classList.remove('gewaehlt'));
+          }
+          flieger.style.transform = `translate(${e.clientX - versatz.x}px, ${e.clientY - versatz.y}px) scale(1.12)`;
+          const f = unterFinger(e.clientX, e.clientY);
+          if (f !== ueber) { ueber?.classList.remove('ueber'); ueber = f; ueber?.classList.add('ueber'); }
+        });
+        const ende = async (e, abbruch) => {
+          if (!start || e.pointerId !== start.id) return;
+          start = null;
+          ueber?.classList.remove('ueber');
+          const f = ueber; ueber = null;
+          if (!flieger) { if (!abbruch) waehle(i); return; }
+          const fl = flieger; flieger = null;
+          if (f && !abbruch) await ablegen(i, f.dataset.id, fl); else await zurueck(fl, k);
+          if (antworten[i]) k.classList.remove('unterwegs');
+        };
+        k.addEventListener('pointerup', (e) => ende(e, false));
+        k.addEventListener('pointercancel', (e) => ende(e, true));
+        k.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!antworten[i]) waehle(i); } });
+      });
+      form.append(status, brett);
+      // Gespeicherten Fortschritt wiederherstellen (nur, was wirklich stimmt)
+      (async () => {
+        let alt = [];
+        try { alt = JSON.parse(localStorage.getItem(speicher) || '[]'); } catch { /* egal */ }
+        if (Array.isArray(alt)) for (const [i, id] of alt.entries()) {
+          if (i < N && id && felder.has(id) && !felder.get(id).classList.contains('richtig') && await teilPruefen(i, antwortString.wahl(id)).catch(() => null)) einrasten(i, id, false);
+        }
+        aktualisieren();
+      })();
+      aktualisieren();
       break;
     }
     case 'wahrfalsch': {
@@ -1039,4 +1177,52 @@ export function hintergrundMusik(art) {
   // Ton wurde beim Antippen des Türchens freigeschaltet → sofort leise beginnen
   if (an) setTimeout(() => { if (!beendet && tonBereit()) orgelStart(); }, 200);
   return { knopf };
+}
+
+
+// ------------------------------------------------------------ Feenstaub & Ziehen-Töne
+/** Goldene/weiße Glitzerpartikel, die aus einem Element aufsteigen und verblassen. */
+export function feenstaub(ziel, anzahl = 20, gross = false) {
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  const r = ziel.getBoundingClientRect();
+  const ebene = el('div', { class: 'feenstaub', 'aria-hidden': 'true' });
+  (ziel.closest('dialog[open]') || document.body).append(ebene);
+  const farben = ['#ffd700', '#fff6c2', '#ffffff', '#ffe066', '#f5c542'];
+  for (let k = 0; k < anzahl; k++) {
+    const p = el('span');
+    const groesse = 3 + Math.random() * (gross ? 7 : 5);
+    const x = r.left + Math.random() * r.width, y = r.top + (gross ? Math.random() : 0.4 + Math.random() * 0.6) * r.height;
+    Object.assign(p.style, { left: `${x}px`, top: `${y}px`, width: `${groesse}px`, height: `${groesse}px`, background: farben[k % farben.length] });
+    if (k % 3 === 0) p.classList.add('stern');
+    ebene.append(p);
+    const dx = (Math.random() - 0.5) * (gross ? 160 : 60), dy = -(40 + Math.random() * (gross ? 220 : 90));
+    p.animate([
+      { transform: 'translate(0, 0) scale(.4)', opacity: 0 },
+      { transform: `translate(${dx * 0.3}px, ${dy * 0.3}px) scale(1.1)`, opacity: 1, offset: 0.2 },
+      { transform: `translate(${dx}px, ${dy}px) scale(.3)`, opacity: 0 },
+    ], { duration: (gross ? 1300 : 900) + Math.random() * 500, delay: Math.random() * (gross ? 500 : 150), easing: 'cubic-bezier(.2, .6, .4, 1)', fill: 'both' });
+  }
+  setTimeout(() => ebene.remove(), gross ? 2600 : 1700);
+}
+
+function ziehenTon() {
+  const an = () => { try { return localStorage.getItem(TON_SPEICHER) !== 'aus'; } catch { return true; } };
+  const note = (c, f, t, dauer, typ, laut) => {
+    const o = c.createOscillator(); o.type = typ; o.frequency.setValueAtTime(f, t);
+    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(laut, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dauer);
+    o.connect(g).connect(c.destination); o.start(t); o.stop(t + dauer + 0.05);
+    return o;
+  };
+  const glitzer = (stufen) => {
+    if (!an()) return; const c = tonEntsperren(); if (!c) return; const t = c.currentTime;
+    stufen.forEach((f, i) => note(c, f, t + i * 0.06, 0.35, 'sine', 0.07));
+  };
+  return {
+    richtig: () => glitzer([1567.98, 2093, 2637, 3135.96]),
+    fertig: () => glitzer([1046.5, 1318.5, 1568, 2093, 2637, 3136, 4186]),
+    falsch: () => {
+      if (!an()) return; const c = tonEntsperren(); if (!c) return; const t = c.currentTime;
+      const o = note(c, 220, t, 0.18, 'sine', 0.22); o.frequency.exponentialRampToValueAtTime(70, t + 0.16);
+    },
+  };
 }

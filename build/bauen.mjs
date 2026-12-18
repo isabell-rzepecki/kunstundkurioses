@@ -138,6 +138,7 @@ function referenzierteDateien(n, t) {
     for (const k of ['musik', 'hintergrund', 'aufdecken']) if (a[k]) liste.push(a[k]);
   }
   if (a.typ === 'bilder') for (const b of a.bilder || []) if (b.datei) liste.push(b.datei);
+  if (a.typ === 'ziehen') for (const w of a.werke || []) if (w.bild) liste.push(w.bild);
   if (a.typ === 'linien') for (const p of a.paare || []) { const d = p.bild || portraetDatei(n, p.name || ''); if (d) liste.push(path.basename(d)); }
   if (a.typ === 'quiz') { for (const w of a.werke || []) if (w.bild) liste.push(w.bild); for (const k of ['musik', 'tonRichtig', 'tonFalsch']) if (a[k]) liste.push(a[k]); }
   if (t.loesung?.geschenk?.bild) liste.push(t.loesung.geschenk.bild);
@@ -153,7 +154,7 @@ function pruefe(n, t) {
   for (const k of ['titel', 'aufgabe']) if (!String(t[k] ?? '').trim()) fehler.push(`${k} ist leer`);
   const a = t.antwort || {};
   if (n !== 24 && a.typ !== 'deutung' && !String(t.loesung?.text ?? '').trim()) fehler.push('loesung.text ist leer');
-  const typen = ['freitext', 'auswahl', 'schaetzung', 'zuordnung', 'memory', 'bilder', 'finalcode', 'deutung', 'quiz', 'regler', 'linien', 'wahrfalsch'];
+  const typen = ['freitext', 'auswahl', 'schaetzung', 'zuordnung', 'memory', 'bilder', 'finalcode', 'deutung', 'quiz', 'regler', 'linien', 'wahrfalsch', 'ziehen'];
   if (!typen.includes(a.typ)) fehler.push(`antwort.typ muss einer von ${typen.join('/')} sein`);
   const liste = (x) => (Array.isArray(x) ? x : x ? [x] : []);
   if (a.typ === 'freitext' && Array.isArray(a.felder)) {
@@ -193,6 +194,13 @@ function pruefe(n, t) {
       if (!String(p?.name ?? '').trim() || !String(p?.marotte ?? '').trim()) fehler.push(`antwort.paare[${i}] braucht name und marotte`);
       else if (!p.bild && !portraetDatei(n, p.name)) fehler.push(`Porträt für „${p.name}“ fehlt: eine Bilddatei mit dem Namen im Dateinamen in private/medien/tuer-${nn(n)}/ ablegen`);
     }
+  }
+  if (a.typ === 'ziehen') {
+    if ((a.werke || []).length < 2) fehler.push('antwort.werke braucht mindestens 2 Einträge');
+    for (const [i, w] of (a.werke || []).entries()) if (!w?.bild || !String(w?.stil ?? '').trim()) fehler.push(`antwort.werke[${i}] braucht bild und stil`);
+    const stile = (a.werke || []).map((w) => w?.stil);
+    if (new Set(stile).size !== stile.length) fehler.push('Jeder Stil darf nur einmal vorkommen');
+    for (const [i, x] of (t.loesung?.abschnitte || []).entries()) if (!(Number.isInteger(x?.werk) && x.werk >= 1 && x.werk <= (a.werke || []).length)) fehler.push(`loesung.abschnitte[${i}].werk muss eine Werk-Nummer sein`);
   }
   if (a.typ === 'wahrfalsch') {
     if ((a.aussagen || []).length < 2) fehler.push('antwort.aussagen braucht mindestens 2 Einträge');
@@ -413,6 +421,26 @@ async function baueTuer(n, t) {
         wort: a.wort || undefined, ohneKommentar: a.ohneKommentar ? true : undefined, optionenFest: a.optionenFest ? true : undefined };
       break;
     }
+    case 'ziehen': {
+      // Stile bekommen feste, neutrale Kennungen s1…sN und eine feste, gemischte Anzeigereihenfolge
+      const N = a.werke.length;
+      const h = (s) => createHash('sha256').update(s).digest('hex');
+      let salz = 0, ids, anzeige;
+      for (;;) {
+        const nachId = a.werke.map((w, i) => [h(`sid|${n}|${salz}|${w.stil}`), i]).sort((x, y) => (x[0] < y[0] ? -1 : 1));
+        ids = new Array(N); nachId.forEach(([, i], k) => { ids[i] = `s${k + 1}`; });
+        anzeige = a.werke.map((w, i) => [h(`sord|${n}|${salz}|${w.stil}`), i]).sort((x, y) => (x[0] < y[0] ? -1 : 1)).map((x) => x[1]);
+        const fest = (arr) => arr.filter((v, i) => v === i).length;
+        if (fest(ids.map((x) => Number(x.slice(1)) - 1)) <= 1 && fest(anzeige) <= 1) break;
+        salz++;
+      }
+      const werke = [];
+      for (const w of a.werke) werke.push({ klein: await bildDataUrl(M(w.bild), 260, 76), gross: await bildDataUrl(M(w.bild), 1600, 82) });
+      // Ein Teil pro Werk: Ablegen wird sofort geprüft, der Schlüssel entsteht aus allen Teilen zusammen
+      for (const id of ids) teile.push({ varianten: [antwortString.wahl(id)], iter: ITER_WAHL });
+      oeffentlich = { typ: 'ziehen', frage: a.frage || '', werke, stile: anzeige.map((i) => ({ id: ids[i], name: a.werke[i].stil })) };
+      break;
+    }
     case 'wahrfalsch': {
       // Ein Teil pro Aussage: so kann die Seite nach dem Prüfen sagen, wie viele stimmen (aber nicht welche)
       const optionen = a.optionen || ['Wahr', 'Erfunden'];
@@ -495,6 +523,9 @@ async function baueTuer(n, t) {
     bilder: loesungBilder.length ? loesungBilder : undefined,
     textZuerst: l.textZuerst === true ? true : undefined,
     galerie: l.galerie === true ? true : undefined,
+    abschnitte: Array.isArray(l.abschnitte) && a.typ === 'ziehen' ? await Promise.all(l.abschnitte.map(async (x) => ({
+      titel: String(x.titel || ''), text: String(x.text || ''), bild: await bildDataUrl(M(a.werke[x.werk - 1].bild), 1200, 80),
+    }))) : undefined,
     vergleich: a.typ === 'deutung' ? a.felder.map((f) => ({ name: f.name, meins: f.meins })) : undefined,
     foto: maylaDatei(n) ? await bildDataUrl(maylaDatei(n), 2000, 85) : null,
     geschenk: l.geschenk ? {
@@ -553,6 +584,7 @@ function geheimnisse(n, t) {
   const l = t.loesung || {};
   if (l.text) g.push(l.text.slice(0, 40));
   if (l.titel) g.push(l.titel);
+  if (a.typ === 'ziehen') for (const x of l.abschnitte || []) if (x?.titel) g.push(String(x.titel).slice(0, 40));
   if (l.link?.url) g.push(l.link.url);
   if (a.typ === 'deutung') for (const f of a.felder || []) if (f?.meins) g.push(String(f.meins).slice(0, 40));
   if (l.geschenk?.text) g.push(l.geschenk.text.slice(0, 40));

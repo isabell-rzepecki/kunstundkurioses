@@ -1,5 +1,5 @@
-import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=b2f6e89d';
-import { baueMedien, baueAntwort, el, tonEntsperren, hintergrundMusik } from './aufgaben.js?v=b2f6e89d';
+import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=0e90c5a5';
+import { baueMedien, baueAntwort, el, tonEntsperren, hintergrundMusik } from './aufgaben.js?v=0e90c5a5';
 
 // ------------------------------------------------------------ Saalplan
 // Bewusst gemischte Reihenfolge; g = Format (b = breit, h = hoch, g = groß)
@@ -358,6 +358,17 @@ function zeigeLoesung(n, l, box, frisch, antworten = []) {
     if (p.textContent.trim() !== '[[youtube]]') continue;
     p.replaceWith(baueMedien([{ typ: 'youtube', id: l.youtube }], zeigeGross)); ytPlatz = true; break;
   }
+  // abschnitte (Ziehen-Türchen): je Werk ein Abschnitt mit kleinem Bild – an der Stelle [[abschnitte]], sonst am Ende
+  if (l.abschnitte?.length) {
+    const liste = el('div', { class: 'loesung-abschnitte' });
+    for (const x of l.abschnitte) {
+      const img = el('img', { src: x.bild, alt: x.titel, loading: 'lazy' });
+      img.addEventListener('click', () => zeigeGross(x.bild));
+      liste.append(el('section', { class: 'loesung-abschnitt' }, img, el('div', {}, el('h4', {}, x.titel), absaetze('abschnitt-text', x.text))));
+    }
+    const platz = [...box.querySelectorAll('.loesung-text > p')].find((p) => p.textContent.trim() === '[[abschnitte]]');
+    if (platz) platz.replaceWith(liste); else box.append(liste);
+  }
   // galerie: Lösungsbilder als kleine Galerie – an der Stelle [[bilder]] im Text, sonst am Ende
   let galerieGesetzt = false;
   if (l.galerie && l.bilder?.length) {
@@ -393,6 +404,22 @@ function zeigeGross(src) {
   leuchtkasten.showModal();
 }
 leuchtkasten.addEventListener('click', () => leuchtkasten.close());
+// Wischen (hoch oder runter) schließt die Großansicht ebenfalls
+{
+  let y0 = null;
+  leuchtkasten.addEventListener('touchstart', (e) => { y0 = e.touches.length === 1 ? e.touches[0].clientY : null; }, { passive: true });
+  leuchtkasten.addEventListener('touchmove', (e) => {
+    if (y0 == null) return;
+    const dy = e.touches[0].clientY - y0;
+    $('#leuchtkasten-bild').style.transform = `translateY(${dy}px)`; $('#leuchtkasten-bild').style.opacity = String(Math.max(0.3, 1 - Math.abs(dy) / 400));
+  }, { passive: true });
+  leuchtkasten.addEventListener('touchend', (e) => {
+    if (y0 == null) return;
+    const dy = e.changedTouches[0].clientY - y0; y0 = null;
+    $('#leuchtkasten-bild').style.transform = ''; $('#leuchtkasten-bild').style.opacity = '';
+    if (Math.abs(dy) > 70) leuchtkasten.close();
+  });
+}
 
 $('#fenster-zu').addEventListener('click', () => fenster.close());
 fenster.addEventListener('click', (e) => { if (e.target === fenster) fenster.close(); });
