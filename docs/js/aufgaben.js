@@ -1,6 +1,6 @@
 // Wiederverwendbare Bausteine: Medien (Bild, Audio, Video, YouTube, Zoom, Hinweise)
 // und Antwort-Typen (Freitext, Auswahl, Schätzung, Zuordnung, Memory, Bilder, Finalcode).
-import { antwortString, teilOeffnen, aesSchluessel, entschluesseln, unb64, bytes2text } from './kern.js?v=22a68667';
+import { antwortString, teilOeffnen, aesSchluessel, entschluesseln, unb64, bytes2text } from './kern.js?v=b7f87a84';
 
 export function el(tag, attrs = {}, ...kinder) {
   const e = document.createElement(tag);
@@ -377,6 +377,7 @@ export function baueAntwort(def, { teilPruefen, teilExtra, absenden, zeigeGross 
       // Immer nur ein Paar: antippen = bieten, sofort richtig/falsch mit Ton und Preisschildern, dann das nächste Paar.
       // Nach fünf Runden: mit mind. `mindestens` Treffern öffnet die Antwortkette („Satz|LRRLR“) die Auflösung, sonst neuer Satz.
       knopf.hidden = true;
+      if (!Array.isArray(def.pruefungen)) { form.append(el('p', { class: 'auktion-meldung' }, 'Das Auktionshaus Miautheby’s öffnet gleich seine Türen … bitte später noch einmal vorbeischauen.')); break; }
       const werk = Object.fromEntries(def.werke.map((w) => [w.id, w]));
       const S = def.saetze.length, R = def.saetze[0].length, mindestens = def.mindestens || 3;
       const speicher = 'kuk.auktion.' + Array.from(def.werke.map((w) => w.titel).join('|')).reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36);
