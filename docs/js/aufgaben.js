@@ -1,6 +1,6 @@
 // Wiederverwendbare Bausteine: Medien (Bild, Audio, Video, YouTube, Zoom, Hinweise)
 // und Antwort-Typen (Freitext, Auswahl, Schätzung, Zuordnung, Memory, Bilder, Finalcode).
-import { antwortString } from './kern.js?v=a4c797db';
+import { antwortString } from './kern.js?v=abbb683d';
 
 export function el(tag, attrs = {}, ...kinder) {
   const e = document.createElement(tag);
@@ -371,6 +371,105 @@ export function baueAntwort(def, { teilPruefen, teilExtra, absenden, zeigeGross 
         aktualisieren();
       })();
       aktualisieren();
+      break;
+    }
+    case 'auktion': {
+      // Fünf Runden à zwei Werke; nach dem Zuschlag ein Teil-Schlüssel für die bestandene Kette, sonst nächster Satz
+      knopf.textContent = def.knopf || 'Zuschlag!';
+      const werk = Object.fromEntries(def.werke.map((w) => [w.id, w]));
+      const S = def.saetze.length;
+      const speicher = 'kuk.auktion.' + Array.from(def.werke.map((w) => w.titel).join('|')).reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36);
+      let satz = 0;
+      try { const x = Number(localStorage.getItem(speicher)); if (Number.isInteger(x) && x >= 0 && x < S) satz = x; } catch { /* egal */ }
+      let wahl = [];
+      const liste = el('ol', { class: 'auktion-runden' });
+      const meldung = el('p', { class: 'auktion-meldung', role: 'status', 'aria-live': 'polite' });
+      const ton = ziehenTon();
+      const aktualisieren = () => { knopf.disabled = wahl.some((x) => !x); };
+      const zeigeSatz = () => {
+        const runden = def.saetze[satz];
+        wahl = runden.map(() => null);
+        liste.replaceChildren(...runden.map((paar, r) => {
+          const karte = el('li', { class: 'auktion-runde' }, el('h4', {}, `Runde ${r + 1}`));
+          const zeile = el('div', { class: 'auktion-paar' });
+          paar.forEach((id, seite) => {
+            const w = werk[id];
+            const lupe = el('button', { type: 'button', class: 'ziehen-lupe auktion-lupe', 'aria-label': `${w.kuenstler}, ${w.titel} groß ansehen` }, '🔍');
+            lupe.addEventListener('click', (e) => { e.stopPropagation(); zeigeGross(w.gross); });
+            const b = el('div', { class: 'auktion-werk', role: 'radio', tabindex: '0', 'aria-checked': 'false', 'data-seite': seite ? 'R' : 'L', 'data-id': id },
+              el('div', { class: 'auktion-bild' }, el('img', { src: w.klein, alt: `${w.kuenstler}, ${w.titel}`, draggable: 'false' }), lupe, el('span', { class: 'auktion-hammer', 'aria-hidden': 'true' }, '🔨')),
+              el('p', { class: 'auktion-kuenstler' }, w.kuenstler), el('p', { class: 'auktion-titel' }, w.titel), el('p', { class: 'auktion-preis' }));
+            const waehlen = () => {
+              if (form.classList.contains('auktion-fertig') || form.classList.contains('gesperrt')) return;
+              wahl[r] = seite ? 'R' : 'L';
+              zeile.querySelectorAll('.auktion-werk').forEach((x) => { x.setAttribute('aria-checked', String(x === b)); x.classList.toggle('abgedunkelt', x !== b); });
+              aktualisieren();
+            };
+            b.addEventListener('click', waehlen);
+            b.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); waehlen(); } });
+            zeile.append(b);
+          });
+          karte.append(zeile);
+          return karte;
+        }));
+        aktualisieren();
+      };
+      const zahl = (x) => x.toLocaleString('de-DE', { minimumFractionDigits: x < 10 ? 2 : 1, maximumFractionDigits: x < 10 ? 2 : 1 });
+      const hochzaehlen = (feld, ziel, text) => {
+        const t0 = performance.now(), dauer = 1100;
+        const schritt = (t) => {
+          const f = Math.min(1, (t - t0) / dauer), e = 1 - (1 - f) ** 3;
+          feld.textContent = f < 1 ? `${zahl(ziel * e)} Mio. $` : text;
+          if (f < 1) requestAnimationFrame(schritt);
+        };
+        requestAnimationFrame(schritt);
+      };
+      form.append(liste, meldung);
+      zeigeSatz();
+      hinweisLeer = 'Bitte wähle zuerst in jeder Runde ein Werk.';
+      sammeln = () => (wahl.some((x) => !x) ? null : [antwortString.wahl(`${satz + 1}|${wahl.join('')}`)]);
+      nachSperren = () => aktualisieren();
+      // Eigene Prüfung: erst Hammer & Preisschilder, dann die Auflösung
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault(); e.stopImmediatePropagation();
+        const a = sammeln(); if (!a) return;
+        tonEntsperren();
+        knopf.disabled = true; form.classList.add('gesperrt');
+        meldung.className = 'auktion-meldung'; meldung.textContent = 'Der Auktionator prüft die Gebote …';
+        const k = await teilPruefen(0, a[0]).catch(() => null);
+        form.classList.remove('gesperrt');
+        if (!k) {
+          ton.falsch();
+          meldung.className = 'auktion-meldung falsch'; void meldung.offsetWidth; meldung.classList.add('wackeln');
+          meldung.textContent = def.falsch?.length ? def.falsch[Math.floor(Math.random() * def.falsch.length)] : 'Kein Zuschlag. Nochmal bieten!';
+          await new Promise((ok) => setTimeout(ok, 1500));
+          await liste.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(10px) rotate(-1.5deg) scale(.97)' }], { duration: 280, easing: 'ease-in', fill: 'forwards' }).finished.catch(() => {});
+          satz = satz + 1 < S ? satz + 1 : Math.min(1, S - 1);
+          try { localStorage.setItem(speicher, String(satz)); } catch { /* egal */ }
+          zeigeSatz();
+          [...liste.children].forEach((c, i) => c.animate([{ opacity: 0, transform: `translateX(${i % 2 ? 40 : -40}px) rotate(${i % 2 ? 2 : -2}deg)` }, { opacity: 1, transform: 'none' }], { duration: 380, delay: 60 * i, easing: 'cubic-bezier(.2, .8, .3, 1.2)', fill: 'backwards' }));
+          liste.getAnimations().forEach((x) => x.cancel());
+          meldung.textContent += ' Neue Runde, neue Werke!';
+          liste.querySelector('.auktion-runde')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+          return;
+        }
+        // Zuschlag! Hammer, Preisschilder, grün/rot
+        const info = JSON.parse(await teilExtra(0, k) || '{}');
+        form.classList.add('auktion-fertig'); knopf.hidden = true;
+        meldung.className = 'auktion-meldung richtig'; meldung.textContent = 'Zum Dritten – verkauft!';
+        hammerSchlag(liste); ton.tock?.();
+        const richtig = (info.gewinner || [])[satz] || '';
+        [...liste.children].forEach((karte, r) => {
+          karte.classList.add(wahl[r] === richtig[r] ? 'auktion-richtig' : 'auktion-falsch');
+          karte.querySelectorAll('.auktion-werk').forEach((b, j) => {
+            const p = info.preise?.[b.dataset.id]; if (!p) return;
+            const feld = b.querySelector('.auktion-preis'); feld.classList.add('sichtbar');
+            setTimeout(() => hochzaehlen(feld, p.usd, p.text), 500 + r * 180 + j * 90);
+            if (richtig[r] === b.dataset.seite) b.classList.add('auktion-gewinner');
+          });
+        });
+        setTimeout(() => absenden(a), 3600);
+      });
       break;
     }
     case 'wahrfalsch': {
@@ -1230,5 +1329,31 @@ function ziehenTon() {
       if (!an()) return; const c = tonEntsperren(); if (!c) return; const t = c.currentTime;
       const o = note(c, 220, t, 0.18, 'sine', 0.22); o.frequency.exponentialRampToValueAtTime(70, t + 0.16);
     },
+    tock: () => {
+      // Dumpfer Hammerschlag auf Holz
+      if (!an()) return; const c = tonEntsperren(); if (!c) return; const t = c.currentTime + 0.32;
+      const o = note(c, 180, t, 0.22, 'sine', 0.5); o.frequency.exponentialRampToValueAtTime(55, t + 0.18);
+      note(c, 900, t, 0.04, 'square', 0.05);
+    },
   };
+}
+
+
+/** Auktionshammer schlägt einmal auf (über dem Element). */
+function hammerSchlag(ziel) {
+  const r = ziel.getBoundingClientRect();
+  const ebene = el('div', { class: 'hammer-ebene', 'aria-hidden': 'true' }, el('span', {}, '🔨'));
+  (ziel.closest('dialog[open]') || document.body).append(ebene);
+  const hammer = ebene.firstChild;
+  Object.assign(hammer.style, { left: `${r.left + r.width / 2}px`, top: `${Math.max(90, Math.min(window.innerHeight - 120, r.top + 80))}px` });
+  hammer.animate([
+    { transform: 'translate(-50%, -50%) rotate(-55deg) scale(.6)', opacity: 0 },
+    { transform: 'translate(-50%, -50%) rotate(-55deg) scale(1)', opacity: 1, offset: 0.35 },
+    { transform: 'translate(-50%, -50%) rotate(18deg) scale(1.05)', opacity: 1, offset: 0.5 },
+    { transform: 'translate(-50%, -50%) rotate(8deg) scale(1)', opacity: 1, offset: 0.62 },
+    { transform: 'translate(-50%, -50%) rotate(8deg) scale(1)', opacity: 1, offset: 0.85 },
+    { transform: 'translate(-50%, -50%) rotate(8deg) scale(.9)', opacity: 0 },
+  ], { duration: 1500, easing: 'ease-out' });
+  setTimeout(() => ziel.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(4px)' }, { transform: 'translateY(0)' }], { duration: 180 }), 720);
+  setTimeout(() => ebene.remove(), 1600);
 }

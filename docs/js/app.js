@@ -1,5 +1,5 @@
-import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=a4c797db';
-import { baueMedien, baueAntwort, el, tonEntsperren, hintergrundMusik } from './aufgaben.js?v=a4c797db';
+import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=abbb683d';
+import { baueMedien, baueAntwort, el, tonEntsperren, hintergrundMusik } from './aufgaben.js?v=abbb683d';
 
 // ------------------------------------------------------------ Saalplan
 // Bewusst gemischte Reihenfolge; g = Format (b = breit, h = hoch, g = groß)
@@ -262,7 +262,8 @@ async function oeffneTuer(n) {
         FORTSCHRITT[n] = { a: antworten, t: Date.now() };
         speichereFortschritt(FORTSCHRITT);
         meldung.textContent = '';
-        antwort.el.remove();
+        // Auktion: Karten mit Preisschildern bleiben als Ergebnis über der Auflösung stehen
+        if (aufgabe.antwort.typ === 'auktion') antwort.el.classList.add('ergebnis'); else antwort.el.remove();
         meldung.remove();
         aufgabeBox.classList.add('eingeklappt');
         inhalt.append(loesungsBox);

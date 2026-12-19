@@ -586,3 +586,37 @@ video { width: 100%; border: var(--rand); background: #000; }
 .loesung-abschnitt .abschnitt-text p { margin: 0; font-size: 14.5px; line-height: 1.45; }
 .loesung-abschnitt > div { min-width: 0; }
 .leuchtkasten img { width: 100vw; transition: transform .1s; }
+
+/* ------------------------------------------------------------ Auktion (Höher oder tiefer?) */
+.auktion-runden { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 14px; }
+.auktion-runde { border: var(--rand); background: var(--papier-hell); box-shadow: var(--schatten); padding: 10px; transition: background .3s, border-color .3s; }
+.auktion-runde h4 { margin: 0 0 8px; font: 700 12px/1.2 var(--mono); text-transform: uppercase; letter-spacing: .08em; }
+.auktion-paar { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.auktion-werk { position: relative; border: 2px solid transparent; padding: 4px; cursor: pointer; transition: opacity .2s, border-color .2s, transform .15s; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; min-width: 0; }
+.auktion-werk:focus-visible { outline: 3px solid var(--kobalt); outline-offset: 2px; }
+.auktion-werk[aria-checked="true"] { border-color: var(--rot); background: #fff; }
+.auktion-werk.abgedunkelt { opacity: .45; }
+.auktion-bild { position: relative; aspect-ratio: 1; border: var(--rand); overflow: hidden; background: #ddd; }
+.auktion-bild img { width: 100%; height: 100%; object-fit: cover; display: block; -webkit-touch-callout: none; pointer-events: none; }
+.auktion-lupe { z-index: 2; }
+.auktion-hammer { position: absolute; left: 4px; bottom: 4px; font-size: 22px; line-height: 1; opacity: 0; transform: scale(.4) rotate(-30deg); transition: opacity .2s, transform .25s cubic-bezier(.2, .8, .3, 1.4); filter: drop-shadow(1px 1px 0 #fff); }
+.auktion-werk[aria-checked="true"] .auktion-hammer { opacity: 1; transform: none; }
+.auktion-kuenstler { margin: 6px 0 0; font-weight: 700; font-size: 14px; line-height: 1.25; overflow-wrap: anywhere; }
+.auktion-titel { margin: 2px 0 0; font-size: 13px; line-height: 1.3; font-style: italic; overflow-wrap: anywhere; }
+.auktion-preis { margin: 0; height: 0; overflow: hidden; font: 700 14px/1.2 var(--mono); transition: height .3s; }
+.auktion-preis.sichtbar { height: auto; margin-top: 6px; display: inline-block; background: var(--limette); border: var(--rand); padding: 3px 6px; transform: rotate(-2deg); }
+.auktion-meldung { margin: 0 0 12px; min-height: 1.5em; font-weight: 600; }
+.auktion-meldung.falsch { color: var(--rot); }
+.auktion-meldung.richtig { color: var(--tanne); }
+.auktion-fertig .auktion-werk { cursor: default; }
+.auktion-fertig .auktion-werk.abgedunkelt { opacity: .75; }
+.auktion-runde.auktion-richtig { border-color: var(--tanne); background: #e3f3e8; }
+.auktion-runde.auktion-falsch { border-color: #c98b87; background: #faeceb; }
+.auktion-runde.auktion-richtig h4::after { content: ' ✓'; color: var(--tanne); }
+.auktion-runde.auktion-falsch h4::after { content: ' ✗'; color: #b4524c; }
+.auktion-werk.auktion-gewinner .auktion-preis.sichtbar { background: var(--limette); }
+.auktion-werk:not(.auktion-gewinner) .auktion-preis.sichtbar { background: #fff; }
+.antwort-auktion.ergebnis { margin-bottom: 18px; }
+.hammer-ebene { position: fixed; inset: 0; pointer-events: none; z-index: 1000; }
+.hammer-ebene span { position: absolute; font-size: 96px; line-height: 1; transform-origin: 80% 80%; filter: drop-shadow(3px 3px 0 rgba(0,0,0,.25)); }
+@media (min-width: 720px) { .auktion-paar { gap: 18px; } .auktion-kuenstler { font-size: 15px; } }

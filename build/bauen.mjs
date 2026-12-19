@@ -139,6 +139,7 @@ function referenzierteDateien(n, t) {
   }
   if (a.typ === 'bilder') for (const b of a.bilder || []) if (b.datei) liste.push(b.datei);
   if (a.typ === 'ziehen') for (const w of a.werke || []) if (w.bild) liste.push(w.bild);
+  if (a.typ === 'auktion') for (const w of Object.values(a.werke || {})) if (w?.bild) liste.push(w.bild);
   if (a.typ === 'linien') for (const p of a.paare || []) { const d = p.bild || portraetDatei(n, p.name || ''); if (d) liste.push(path.basename(d)); }
   if (a.typ === 'quiz') { for (const w of a.werke || []) if (w.bild) liste.push(w.bild); for (const k of ['musik', 'tonRichtig', 'tonFalsch']) if (a[k]) liste.push(a[k]); }
   if (t.loesung?.geschenk?.bild) liste.push(t.loesung.geschenk.bild);
@@ -154,7 +155,7 @@ function pruefe(n, t) {
   for (const k of ['titel', 'aufgabe']) if (!String(t[k] ?? '').trim()) fehler.push(`${k} ist leer`);
   const a = t.antwort || {};
   if (n !== 24 && a.typ !== 'deutung' && !String(t.loesung?.text ?? '').trim()) fehler.push('loesung.text ist leer');
-  const typen = ['freitext', 'auswahl', 'schaetzung', 'zuordnung', 'memory', 'bilder', 'finalcode', 'deutung', 'quiz', 'regler', 'linien', 'wahrfalsch', 'ziehen'];
+  const typen = ['freitext', 'auswahl', 'schaetzung', 'zuordnung', 'memory', 'bilder', 'finalcode', 'deutung', 'quiz', 'regler', 'linien', 'wahrfalsch', 'ziehen', 'auktion'];
   if (!typen.includes(a.typ)) fehler.push(`antwort.typ muss einer von ${typen.join('/')} sein`);
   const liste = (x) => (Array.isArray(x) ? x : x ? [x] : []);
   if (a.typ === 'freitext' && Array.isArray(a.felder)) {
@@ -194,6 +195,16 @@ function pruefe(n, t) {
       if (!String(p?.name ?? '').trim() || !String(p?.marotte ?? '').trim()) fehler.push(`antwort.paare[${i}] braucht name und marotte`);
       else if (!p.bild && !portraetDatei(n, p.name)) fehler.push(`Porträt für „${p.name}“ fehlt: eine Bilddatei mit dem Namen im Dateinamen in private/medien/tuer-${nn(n)}/ ablegen`);
     }
+  }
+  if (a.typ === 'auktion') {
+    const w = a.werke || {};
+    for (const [k, x] of Object.entries(w)) if (!x?.bild || !x?.kuenstler || !x?.titel || typeof x?.usd !== 'number' || !x?.preis) fehler.push(`antwort.werke.${k} braucht bild, kuenstler, titel, usd (Zahl in Mio.) und preis (Text)`);
+    if (!(a.saetze || []).length) fehler.push('antwort.saetze fehlt');
+    for (const [s, satz] of (a.saetze || []).entries()) for (const [r, p] of (satz || []).entries()) {
+      if (!Array.isArray(p) || p.length !== 2 || !w[p[0]] || !w[p[1]]) fehler.push(`antwort.saetze[${s}][${r}] muss zwei Werk-Kürzel enthalten`);
+      else if (!(w[p[0]].usd > w[p[1]].usd)) fehler.push(`antwort.saetze[${s}][${r}]: „${p[0]}“ steht vorn, ist aber nicht teurer als „${p[1]}“`);
+    }
+    for (const [i, x] of (t.loesung?.abschnitte || []).entries()) if (!w[x?.werk]) fehler.push(`loesung.abschnitte[${i}].werk muss ein Werk-Kürzel sein`);
   }
   if (a.typ === 'ziehen') {
     if ((a.werke || []).length < 2) fehler.push('antwort.werke braucht mindestens 2 Einträge');
@@ -441,6 +452,41 @@ async function baueTuer(n, t) {
       oeffentlich = { typ: 'ziehen', frage: a.frage || '', werke, stile: anzeige.map((i) => ({ id: ids[i], name: a.werke[i].stil })) };
       break;
     }
+    case 'auktion': {
+      // Neutrale Kennungen w1…wN, je Satz feste, zufällige Runden-Reihenfolge und Seiten.
+      // Ein Teil mit einer Schlüsselhülle je bestandener Antwortkette („Satz|LRRLR“, mind. `mindestens` richtig).
+      const h = (s) => createHash('sha256').update(s).digest('hex');
+      const keys = Object.keys(a.werke);
+      const idVon = {};
+      keys.map((k) => [h(`aid|${n}|${a.werke[k].bild}`), k]).sort((x, y) => (x[0] < y[0] ? -1 : 1)).forEach(([, k], i) => { idVon[k] = `w${i + 1}`; });
+      const mindestens = a.mindestens || 3;
+      const saetze = [], varianten = [], gewinner = [];
+      for (const [s, satz] of a.saetze.entries()) {
+        let salz = 0, runden;
+        for (;;) {
+          runden = satz.map((p, r) => ({ p, r, o: h(`ord|${n}|${s}|${salz}|${r}`), links: parseInt(h(`seite|${n}|${s}|${salz}|${r}`).slice(0, 2), 16) % 2 === 0 }))
+            .sort((x, y) => (x.o < y.o ? -1 : 1));
+          const L = runden.filter((x) => x.links).length;
+          if (L >= 2 && L <= runden.length - 2) break;
+          salz++;
+        }
+        const kette = runden.map((x) => (x.links ? 'L' : 'R')).join('');
+        saetze.push(runden.map((x) => (x.links ? [idVon[x.p[0]], idVon[x.p[1]]] : [idVon[x.p[1]], idVon[x.p[0]]])));
+        gewinner.push(kette);
+        for (let m = 0; m < 2 ** kette.length; m++) {
+          const k = [...kette].map((c, i) => ((m >> i) & 1 ? (c === 'L' ? 'R' : 'L') : c)).join('');
+          if ([...k].filter((c, i) => c === kette[i]).length >= mindestens) varianten.push(antwortString.wahl(`${s + 1}|${k}`));
+        }
+      }
+      const werke = [];
+      for (const k of keys.sort((x, y) => (idVon[x] < idVon[y] ? -1 : 1)))
+        werke.push({ id: idVon[k], kuenstler: a.werke[k].kuenstler, titel: a.werke[k].titel, klein: await bildDataUrl(M(a.werke[k].bild), 400, 78), gross: await bildDataUrl(M(a.werke[k].bild), 1600, 82) });
+      // Preise und Gewinner nur verschlüsselt (mit dem Schlüssel dieses Teils), für das Preisschild nach dem Zuschlag
+      const geheim = JSON.stringify({ gewinner, preise: Object.fromEntries(keys.map((k) => [idVon[k], { usd: a.werke[k].usd, text: a.werke[k].preis }])) });
+      teile.push({ varianten, iter: ITER_CODE, geheim });
+      oeffentlich = { typ: 'auktion', frage: a.frage || '', werke, saetze, mindestens, knopf: a.knopf || 'Zuschlag!', falsch: (t.falschMeldungen || []).filter((x) => typeof x === 'string') };
+      break;
+    }
     case 'wahrfalsch': {
       // Ein Teil pro Aussage: so kann die Seite nach dem Prüfen sagen, wie viele stimmen (aber nicht welche)
       const optionen = a.optionen || ['Wahr', 'Erfunden'];
@@ -523,8 +569,8 @@ async function baueTuer(n, t) {
     bilder: loesungBilder.length ? loesungBilder : undefined,
     textZuerst: l.textZuerst === true ? true : undefined,
     galerie: l.galerie === true ? true : undefined,
-    abschnitte: Array.isArray(l.abschnitte) && a.typ === 'ziehen' ? await Promise.all(l.abschnitte.map(async (x) => ({
-      titel: String(x.titel || ''), text: String(x.text || ''), bild: await bildDataUrl(M(a.werke[x.werk - 1].bild), 1200, 80),
+    abschnitte: Array.isArray(l.abschnitte) && ['ziehen', 'auktion'].includes(a.typ) ? await Promise.all(l.abschnitte.map(async (x) => ({
+      titel: String(x.titel || ''), text: String(x.text || ''), bild: await bildDataUrl(M(a.typ === 'auktion' ? a.werke[x.werk].bild : a.werke[x.werk - 1].bild), 1200, 80),
     }))) : undefined,
     vergleich: a.typ === 'deutung' ? a.felder.map((f) => ({ name: f.name, meins: f.meins })) : undefined,
     foto: maylaDatei(n) ? await bildDataUrl(maylaDatei(n), 2000, 85) : null,
@@ -584,7 +630,8 @@ function geheimnisse(n, t) {
   const l = t.loesung || {};
   if (l.text) g.push(l.text.slice(0, 40));
   if (l.titel) g.push(l.titel);
-  if (a.typ === 'ziehen') for (const x of l.abschnitte || []) if (x?.titel) g.push(String(x.titel).slice(0, 40));
+  if (a.typ === 'auktion') for (const w of Object.values(a.werke || {})) if (w?.preis) g.push(String(w.preis));
+  if (['ziehen', 'auktion'].includes(a.typ)) for (const x of l.abschnitte || []) if (x?.titel) g.push(String(x.titel).slice(0, 40));
   if (l.link?.url) g.push(l.link.url);
   if (a.typ === 'deutung') for (const f of a.felder || []) if (f?.meins) g.push(String(f.meins).slice(0, 40));
   if (l.geschenk?.text) g.push(l.geschenk.text.slice(0, 40));
