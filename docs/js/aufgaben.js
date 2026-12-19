@@ -1,6 +1,6 @@
 // Wiederverwendbare Bausteine: Medien (Bild, Audio, Video, YouTube, Zoom, Hinweise)
 // und Antwort-Typen (Freitext, Auswahl, Schätzung, Zuordnung, Memory, Bilder, Finalcode).
-import { antwortString } from './kern.js?v=abbb683d';
+import { antwortString, teilOeffnen, aesSchluessel, entschluesseln, unb64, bytes2text } from './kern.js?v=22a68667';
 
 export function el(tag, attrs = {}, ...kinder) {
   const e = document.createElement(tag);
@@ -374,102 +374,115 @@ export function baueAntwort(def, { teilPruefen, teilExtra, absenden, zeigeGross 
       break;
     }
     case 'auktion': {
-      // Fünf Runden à zwei Werke; nach dem Zuschlag ein Teil-Schlüssel für die bestandene Kette, sonst nächster Satz
-      knopf.textContent = def.knopf || 'Zuschlag!';
+      // Immer nur ein Paar: antippen = bieten, sofort richtig/falsch mit Ton und Preisschildern, dann das nächste Paar.
+      // Nach fünf Runden: mit mind. `mindestens` Treffern öffnet die Antwortkette („Satz|LRRLR“) die Auflösung, sonst neuer Satz.
+      knopf.hidden = true;
       const werk = Object.fromEntries(def.werke.map((w) => [w.id, w]));
-      const S = def.saetze.length;
+      const S = def.saetze.length, R = def.saetze[0].length, mindestens = def.mindestens || 3;
       const speicher = 'kuk.auktion.' + Array.from(def.werke.map((w) => w.titel).join('|')).reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36);
-      let satz = 0;
-      try { const x = Number(localStorage.getItem(speicher)); if (Number.isInteger(x) && x >= 0 && x < S) satz = x; } catch { /* egal */ }
-      let wahl = [];
-      const liste = el('ol', { class: 'auktion-runden' });
-      const meldung = el('p', { class: 'auktion-meldung', role: 'status', 'aria-live': 'polite' });
+      let satz = 0, wahl = '', treffer = [], beschaeftigt = false;
+      const lies = () => { try { const x = JSON.parse(localStorage.getItem(speicher) || '{}'); if (Number.isInteger(x.s) && x.s >= 0 && x.s < S) { satz = x.s; if (typeof x.w === 'string' && /^[LR]*$/.test(x.w) && x.w.length < R) wahl = x.w; } } catch { /* egal */ } };
+      const merke = () => { try { localStorage.setItem(speicher, JSON.stringify({ s: satz, w: wahl })); } catch { /* egal */ } };
       const ton = ziehenTon();
-      const aktualisieren = () => { knopf.disabled = wahl.some((x) => !x); };
-      const zeigeSatz = () => {
-        const runden = def.saetze[satz];
-        wahl = runden.map(() => null);
-        liste.replaceChildren(...runden.map((paar, r) => {
-          const karte = el('li', { class: 'auktion-runde' }, el('h4', {}, `Runde ${r + 1}`));
-          const zeile = el('div', { class: 'auktion-paar' });
-          paar.forEach((id, seite) => {
-            const w = werk[id];
-            const lupe = el('button', { type: 'button', class: 'ziehen-lupe auktion-lupe', 'aria-label': `${w.kuenstler}, ${w.titel} groß ansehen` }, '🔍');
-            lupe.addEventListener('click', (e) => { e.stopPropagation(); zeigeGross(w.gross); });
-            const b = el('div', { class: 'auktion-werk', role: 'radio', tabindex: '0', 'aria-checked': 'false', 'data-seite': seite ? 'R' : 'L', 'data-id': id },
-              el('div', { class: 'auktion-bild' }, el('img', { src: w.klein, alt: `${w.kuenstler}, ${w.titel}`, draggable: 'false' }), lupe, el('span', { class: 'auktion-hammer', 'aria-hidden': 'true' }, '🔨')),
-              el('p', { class: 'auktion-kuenstler' }, w.kuenstler), el('p', { class: 'auktion-titel' }, w.titel), el('p', { class: 'auktion-preis' }));
-            const waehlen = () => {
-              if (form.classList.contains('auktion-fertig') || form.classList.contains('gesperrt')) return;
-              wahl[r] = seite ? 'R' : 'L';
-              zeile.querySelectorAll('.auktion-werk').forEach((x) => { x.setAttribute('aria-checked', String(x === b)); x.classList.toggle('abgedunkelt', x !== b); });
-              aktualisieren();
-            };
-            b.addEventListener('click', waehlen);
-            b.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); waehlen(); } });
-            zeile.append(b);
-          });
-          karte.append(zeile);
-          return karte;
-        }));
-        aktualisieren();
-      };
+      const kopfzeile = el('div', { class: 'auktion-kopf' });
+      const rundeText = el('span', { class: 'auktion-rundennr' });
+      const punkte = el('span', { class: 'auktion-punkte', 'aria-label': 'Ergebnis der Runden' });
+      kopfzeile.append(rundeText, punkte);
+      const buehne = el('div', { class: 'auktion-buehne' });
+      const meldung = el('p', { class: 'auktion-meldung', role: 'status', 'aria-live': 'polite' });
+      form.append(kopfzeile, buehne, meldung);
       const zahl = (x) => x.toLocaleString('de-DE', { minimumFractionDigits: x < 10 ? 2 : 1, maximumFractionDigits: x < 10 ? 2 : 1 });
       const hochzaehlen = (feld, ziel, text) => {
-        const t0 = performance.now(), dauer = 1100;
-        const schritt = (t) => {
-          const f = Math.min(1, (t - t0) / dauer), e = 1 - (1 - f) ** 3;
-          feld.textContent = f < 1 ? `${zahl(ziel * e)} Mio. $` : text;
-          if (f < 1) requestAnimationFrame(schritt);
-        };
+        const t0 = performance.now(), dauer = 900;
+        const schritt = (t) => { const f = Math.min(1, (t - t0) / dauer), e = 1 - (1 - f) ** 3; feld.textContent = f < 1 ? `${zahl(ziel * e)} Mio. $` : text; if (f < 1) requestAnimationFrame(schritt); };
         requestAnimationFrame(schritt);
       };
-      form.append(liste, meldung);
-      zeigeSatz();
-      hinweisLeer = 'Bitte wähle zuerst in jeder Runde ein Werk.';
-      sammeln = () => (wahl.some((x) => !x) ? null : [antwortString.wahl(`${satz + 1}|${wahl.join('')}`)]);
-      nachSperren = () => aktualisieren();
-      // Eigene Prüfung: erst Hammer & Preisschilder, dann die Auflösung
-      form.addEventListener('submit', async (e) => {
-        e.preventDefault(); e.stopImmediatePropagation();
-        const a = sammeln(); if (!a) return;
+      const pruefe = (r, seite) => teilOeffnen(def.pruefungen[satz][r], antwortString.wahl(`${satz + 1}|${r + 1}|${seite}`)).catch(() => null);
+      const preiseVon = async (k, r) => { try { return JSON.parse(bytes2text(await entschluesseln(await aesSchluessel(k), unb64(def.pruefungen[satz][r].extra)))); } catch { return null; } };
+      const zeigePunkte = (aktuell = wahl.length) => {
+        rundeText.textContent = `Runde ${Math.min(aktuell + 1, R)} von ${R}`;
+        punkte.replaceChildren(...Array.from({ length: R }, (_, i) => el('span', { class: `auktion-punkt${treffer[i] === true ? ' ja' : treffer[i] === false ? ' nein' : ''}${i === aktuell ? ' jetzt' : ''}` }, treffer[i] === true ? '✓' : treffer[i] === false ? '✗' : '')));
+      };
+      const zeigeRunde = (rein = true) => {
+        const r = wahl.length, paar = def.saetze[satz][r];
+        zeigePunkte();
+        const karte = el('div', { class: 'auktion-runde', role: 'radiogroup', 'aria-label': `Runde ${r + 1}: Welches Werk wurde teurer versteigert?` });
+        const zeile = el('div', { class: 'auktion-paar' });
+        paar.forEach((id, i) => {
+          const w = werk[id], seite = i ? 'R' : 'L';
+          const lupe = el('button', { type: 'button', class: 'ziehen-lupe auktion-lupe', 'aria-label': `${w.kuenstler}, ${w.titel} groß ansehen` }, '🔍');
+          lupe.addEventListener('click', (e) => { e.stopPropagation(); zeigeGross(w.gross); });
+          const b = el('div', { class: 'auktion-werk', role: 'radio', tabindex: '0', 'aria-checked': 'false', 'data-seite': seite },
+            el('div', { class: 'auktion-bild' }, el('img', { src: w.klein, alt: `${w.kuenstler}, ${w.titel}`, draggable: 'false' }), lupe, el('span', { class: 'auktion-hammer', 'aria-hidden': 'true' }, '🔨')),
+            el('p', { class: 'auktion-kuenstler' }, w.kuenstler), el('p', { class: 'auktion-titel' }, w.titel), el('p', { class: 'auktion-preis' }));
+          const bieten = () => gebot(r, seite, karte);
+          b.addEventListener('click', bieten);
+          b.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); bieten(); } });
+          zeile.append(b);
+        });
+        karte.append(zeile);
+        buehne.replaceChildren(karte);
+        if (rein) karte.animate([{ opacity: 0, transform: 'translateX(48px) rotate(1.5deg)' }, { opacity: 1, transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.2, .8, .3, 1.15)' });
+      };
+      const gebot = async (r, seite, karte) => {
+        if (beschaeftigt || r !== wahl.length) return;
+        beschaeftigt = true;
         tonEntsperren();
-        knopf.disabled = true; form.classList.add('gesperrt');
-        meldung.className = 'auktion-meldung'; meldung.textContent = 'Der Auktionator prüft die Gebote …';
-        const k = await teilPruefen(0, a[0]).catch(() => null);
-        form.classList.remove('gesperrt');
-        if (!k) {
-          ton.falsch();
-          meldung.className = 'auktion-meldung falsch'; void meldung.offsetWidth; meldung.classList.add('wackeln');
-          meldung.textContent = def.falsch?.length ? def.falsch[Math.floor(Math.random() * def.falsch.length)] : 'Kein Zuschlag. Nochmal bieten!';
-          await new Promise((ok) => setTimeout(ok, 1500));
-          await liste.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(10px) rotate(-1.5deg) scale(.97)' }], { duration: 280, easing: 'ease-in', fill: 'forwards' }).finished.catch(() => {});
-          satz = satz + 1 < S ? satz + 1 : Math.min(1, S - 1);
-          try { localStorage.setItem(speicher, String(satz)); } catch { /* egal */ }
-          zeigeSatz();
-          [...liste.children].forEach((c, i) => c.animate([{ opacity: 0, transform: `translateX(${i % 2 ? 40 : -40}px) rotate(${i % 2 ? 2 : -2}deg)` }, { opacity: 1, transform: 'none' }], { duration: 380, delay: 60 * i, easing: 'cubic-bezier(.2, .8, .3, 1.2)', fill: 'backwards' }));
-          liste.getAnimations().forEach((x) => x.cancel());
-          meldung.textContent += ' Neue Runde, neue Werke!';
-          liste.querySelector('.auktion-runde')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        const werkeEl = [...karte.querySelectorAll('.auktion-werk')];
+        werkeEl.forEach((x) => { const ich = x.dataset.seite === seite; x.setAttribute('aria-checked', String(ich)); x.classList.toggle('abgedunkelt', !ich); });
+        karte.classList.add('geboten');
+        hammerSchlag(karte); ton.tock();
+        const [k] = await Promise.all([pruefe(r, seite), new Promise((ok) => setTimeout(ok, 650))]);
+        const richtig = !!k;
+        const gewinnerSeite = richtig ? seite : seite === 'L' ? 'R' : 'L';
+        const k2 = k || await pruefe(r, gewinnerSeite);
+        wahl += seite; treffer[r] = richtig; merke();
+        karte.classList.add(richtig ? 'auktion-richtig' : 'auktion-falsch');
+        if (richtig) { ton.kasse(); feenstaub(werkeEl.find((x) => x.dataset.seite === seite), 18, false); } else { ton.daneben(); navigator.vibrate?.(80); karte.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-8px)' }, { transform: 'translateX(8px)' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(0)' }], { duration: 320 }); }
+        meldung.className = `auktion-meldung ${richtig ? 'richtig' : 'falsch'}`;
+        meldung.textContent = richtig ? 'Richtig geboten!' : 'Daneben – das andere Werk war teurer.';
+        const preise = k2 ? await preiseVon(k2, r) : null;
+        werkeEl.forEach((x, j) => {
+          if (x.dataset.seite === gewinnerSeite) x.classList.add('auktion-gewinner');
+          const p = preise?.[j]; if (!p) return;
+          const feld = x.querySelector('.auktion-preis'); feld.classList.add('sichtbar'); hochzaehlen(feld, p.usd, p.text);
+        });
+        zeigePunkte(r);
+        await new Promise((ok) => setTimeout(ok, 2600));
+        if (wahl.length < R) {
+          await karte.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(-48px) rotate(-1.5deg)' }], { duration: 260, easing: 'ease-in', fill: 'forwards' }).finished.catch(() => {});
+          meldung.textContent = ''; meldung.className = 'auktion-meldung';
+          beschaeftigt = false; zeigeRunde();
           return;
         }
-        // Zuschlag! Hammer, Preisschilder, grün/rot
-        const info = JSON.parse(await teilExtra(0, k) || '{}');
-        form.classList.add('auktion-fertig'); knopf.hidden = true;
-        meldung.className = 'auktion-meldung richtig'; meldung.textContent = 'Zum Dritten – verkauft!';
-        hammerSchlag(liste); ton.tock?.();
-        const richtig = (info.gewinner || [])[satz] || '';
-        [...liste.children].forEach((karte, r) => {
-          karte.classList.add(wahl[r] === richtig[r] ? 'auktion-richtig' : 'auktion-falsch');
-          karte.querySelectorAll('.auktion-werk').forEach((b, j) => {
-            const p = info.preise?.[b.dataset.id]; if (!p) return;
-            const feld = b.querySelector('.auktion-preis'); feld.classList.add('sichtbar');
-            setTimeout(() => hochzaehlen(feld, p.usd, p.text), 500 + r * 180 + j * 90);
-            if (richtig[r] === b.dataset.seite) b.classList.add('auktion-gewinner');
-          });
-        });
-        setTimeout(() => absenden(a), 3600);
-      });
+        const anzahl = treffer.filter(Boolean).length;
+        if (anzahl >= mindestens) {
+          meldung.className = 'auktion-meldung richtig';
+          meldung.textContent = `${anzahl} von ${R} richtig – zum Dritten: verkauft!`;
+          hammerSchlag(buehne); ton.tock(); setTimeout(() => ton.fertig(), 500); feenstaub(buehne, 40, true);
+          const antwortKette = [antwortString.wahl(`${satz + 1}|${wahl}`)];
+          try { localStorage.removeItem(speicher); } catch { /* egal */ }
+          setTimeout(() => absenden(antwortKette), 1800);
+          return;
+        }
+        ton.falsch();
+        meldung.className = 'auktion-meldung falsch'; void meldung.offsetWidth; meldung.classList.add('wackeln');
+        meldung.textContent = `${anzahl} von ${R} richtig. ${def.falsch?.length ? def.falsch[Math.floor(Math.random() * def.falsch.length)] : 'Kein Zuschlag. Nochmal bieten!'} Gleich startet eine neue Auktion …`;
+        satz = satz + 1 < S ? satz + 1 : Math.min(1, S - 1); wahl = ''; treffer = []; merke();
+        await new Promise((ok) => setTimeout(ok, 3200));
+        await buehne.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.95) rotate(-2deg)' }], { duration: 280, fill: 'forwards' }).finished.catch(() => {});
+        buehne.getAnimations().forEach((x) => x.cancel());
+        meldung.textContent = ''; meldung.className = 'auktion-meldung';
+        beschaeftigt = false; zeigeRunde();
+      };
+      // Start: gespeicherten Stand wiederherstellen (Treffer der bereits gespielten Runden neu prüfen)
+      lies();
+      (async () => {
+        if (wahl) { beschaeftigt = true; for (const [r, c] of [...wahl].entries()) treffer[r] = !!(await pruefe(r, c)); beschaeftigt = false; }
+        zeigeRunde(false);
+      })();
+      sammeln = () => (wahl.length === R ? [antwortString.wahl(`${satz + 1}|${wahl}`)] : null);
+      hinweisLeer = 'Bitte biete zuerst in allen Runden.';
       break;
     }
     case 'wahrfalsch': {
@@ -1328,6 +1341,16 @@ function ziehenTon() {
     falsch: () => {
       if (!an()) return; const c = tonEntsperren(); if (!c) return; const t = c.currentTime;
       const o = note(c, 220, t, 0.18, 'sine', 0.22); o.frequency.exponentialRampToValueAtTime(70, t + 0.16);
+    },
+    kasse: () => {
+      // Richtig: helles „Ka-tsching“
+      if (!an()) return; const c = tonEntsperren(); if (!c) return; const t = c.currentTime;
+      note(c, 1318.5, t, 0.12, 'triangle', 0.16); note(c, 1975.5, t + 0.09, 0.5, 'triangle', 0.16); note(c, 2637, t + 0.09, 0.45, 'sine', 0.06);
+    },
+    daneben: () => {
+      // Falsch: zwei tiefe, absteigende Töne („wa-waa“)
+      if (!an()) return; const c = tonEntsperren(); if (!c) return; const t = c.currentTime;
+      note(c, 311, t, 0.22, 'sawtooth', 0.07); const o = note(c, 233, t + 0.22, 0.45, 'sawtooth', 0.07); o.frequency.exponentialRampToValueAtTime(190, t + 0.62);
     },
     tock: () => {
       // Dumpfer Hammerschlag auf Holz

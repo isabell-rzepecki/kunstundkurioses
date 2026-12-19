@@ -481,10 +481,23 @@ async function baueTuer(n, t) {
       const werke = [];
       for (const k of keys.sort((x, y) => (idVon[x] < idVon[y] ? -1 : 1)))
         werke.push({ id: idVon[k], kuenstler: a.werke[k].kuenstler, titel: a.werke[k].titel, klein: await bildDataUrl(M(a.werke[k].bild), 400, 78), gross: await bildDataUrl(M(a.werke[k].bild), 1600, 82) });
-      // Preise und Gewinner nur verschlüsselt (mit dem Schlüssel dieses Teils), für das Preisschild nach dem Zuschlag
-      const geheim = JSON.stringify({ gewinner, preise: Object.fromEntries(keys.map((k) => [idVon[k], { usd: a.werke[k].usd, text: a.werke[k].preis }])) });
-      teile.push({ varianten, iter: ITER_CODE, geheim });
-      oeffentlich = { typ: 'auktion', frage: a.frage || '', werke, saetze, mindestens, knopf: a.knopf || 'Zuschlag!', falsch: (t.falschMeldungen || []).filter((x) => typeof x === 'string') };
+      // Sofort-Rückmeldung je Runde: eine kleine Prüfung, die nur mit der richtigen Seite („Satz|Runde|L/R“) aufgeht.
+      // Darin (verschlüsselt) die beiden Preise fürs Preisschild. Gewinner und Preise stehen nirgends im Klartext.
+      const pruefungen = [];
+      for (const [s, satz] of saetze.entries()) {
+        const liste = [];
+        for (const [r, paar] of satz.entries()) {
+          const seite = gewinner[s][r];
+          const roh = zufall(32), salz = zufall(16);
+          const k = await schluesselAusAntwort(antwortString.wahl(`${s + 1}|${r + 1}|${seite}`), salz, ITER_WAHL);
+          const preis = (id) => { const w = a.werke[keys.find((x) => idVon[x] === id)]; return { usd: w.usd, text: w.preis }; };
+          liste.push({ salz: b64(salz), iter: ITER_WAHL, huellen: [b64(await verschluesseln(k, roh))],
+            extra: b64(await verschluesseln(await aesSchluessel(roh), text2bytes(JSON.stringify(paar.map(preis))))) });
+        }
+        pruefungen.push(liste);
+      }
+      teile.push({ varianten, iter: ITER_CODE });
+      oeffentlich = { typ: 'auktion', frage: a.frage || '', werke, saetze, pruefungen, mindestens, falsch: (t.falschMeldungen || []).filter((x) => typeof x === 'string') };
       break;
     }
     case 'wahrfalsch': {
@@ -682,6 +695,7 @@ async function main() {
     if (t.antwort?.typ === 'zuordnung' && Array.isArray(t.antwort.beschreibungen)) h.update('beschreibungen-v1');
     if (t.antwort?.typ === 'linien') h.update('linien-v3');
     if (t.antwort?.typ === 'wahrfalsch') h.update('wahrfalsch-v2');
+    if (t.antwort?.typ === 'auktion') h.update('auktion-v2');
     if (t.antwort?.typ === 'quiz' && (t.antwort.optionenFest || t.loesung?.galerie)) h.update('quiz-fest-v1'); // größere Porträts
     for (const f of [...referenzierteDateien(n, t), maylaDatei(n)].filter(Boolean)) h.update(f).update(fs.readFileSync(f));
     const hash = h.digest('hex').slice(0, 12);
