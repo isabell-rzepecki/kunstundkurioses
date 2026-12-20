@@ -206,6 +206,10 @@ function pruefe(n, t) {
     }
     for (const [i, x] of (t.loesung?.abschnitte || []).entries()) if (!w[x?.werk]) fehler.push(`loesung.abschnitte[${i}].werk muss ein Werk-Kürzel sein`);
   }
+  if (a.typ === 'bilder' && a.einzeln) {
+    for (const [i, b] of (a.bilder || []).entries()) if (!b?.datei || !liste(b.richtig).length) fehler.push(`antwort.bilder[${i}] braucht datei und richtig`);
+    for (const [i, x] of (t.loesung?.abschnitte || []).entries()) if (!(Number.isInteger(x?.werk) && x.werk >= 1 && x.werk <= (a.bilder || []).length)) fehler.push(`loesung.abschnitte[${i}].werk muss eine Bild-Nummer sein`);
+  }
   if (a.typ === 'ziehen') {
     if ((a.werke || []).length < 2) fehler.push('antwort.werke braucht mindestens 2 Einträge');
     for (const [i, w] of (a.werke || []).entries()) if (!w?.bild || !String(w?.stil ?? '').trim()) fehler.push(`antwort.werke[${i}] braucht bild und stil`);
@@ -531,10 +535,18 @@ async function baueTuer(n, t) {
     case 'bilder': {
       const bilder = [];
       for (const b of a.bilder) {
+        if (a.einzeln) {
+          // Ein Feld je Bild, einzeln prüfbar: Teilgeheimnis je Bild, gewrappt mit jeder akzeptierten Antwort
+          bilder.push({ src: await bildDataUrl(M(b.datei), 1600, 82), unterschrift: '' });
+          teile.push({ varianten: liste(b.richtig).map(antwortString.text), iter: ITER_TEXT });
+          continue;
+        }
         bilder.push({ src: await bildDataUrl(M(b.datei), 1200), unterschrift: b.unterschrift || '' });
         for (const f of a.felder) teile.push({ varianten: liste(b.antworten[f]).map(antwortString.text), iter: ITER_TEXT });
       }
-      oeffentlich = { typ: 'bilder', frage: a.frage || '', felder: a.felder, bilder };
+      oeffentlich = a.einzeln
+        ? { typ: 'bilder', einzeln: true, frage: a.frage || '', platzhalter: a.platzhalter || 'Künstler:in oder Titel', bilder, falsch: (t.falschMeldungen || []).filter((x) => typeof x === 'string') }
+        : { typ: 'bilder', frage: a.frage || '', felder: a.felder, bilder };
       break;
     }
   }
@@ -582,8 +594,8 @@ async function baueTuer(n, t) {
     bilder: loesungBilder.length ? loesungBilder : undefined,
     textZuerst: l.textZuerst === true ? true : undefined,
     galerie: l.galerie === true ? true : undefined,
-    abschnitte: Array.isArray(l.abschnitte) && ['ziehen', 'auktion'].includes(a.typ) ? await Promise.all(l.abschnitte.map(async (x) => ({
-      titel: String(x.titel || ''), text: String(x.text || ''), bild: await bildDataUrl(M(a.typ === 'auktion' ? a.werke[x.werk].bild : a.werke[x.werk - 1].bild), 1200, 80),
+    abschnitte: Array.isArray(l.abschnitte) && ['ziehen', 'auktion', 'bilder'].includes(a.typ) ? await Promise.all(l.abschnitte.map(async (x) => ({
+      titel: String(x.titel || ''), text: String(x.text || ''), bild: await bildDataUrl(M(a.typ === 'auktion' ? a.werke[x.werk].bild : a.typ === 'bilder' ? a.bilder[x.werk - 1].datei : a.werke[x.werk - 1].bild), 1200, 80),
     }))) : undefined,
     vergleich: a.typ === 'deutung' ? a.felder.map((f) => ({ name: f.name, meins: f.meins })) : undefined,
     foto: maylaDatei(n) ? await bildDataUrl(maylaDatei(n), 2000, 85) : null,
@@ -644,7 +656,7 @@ function geheimnisse(n, t) {
   if (l.text) g.push(l.text.slice(0, 40));
   if (l.titel) g.push(l.titel);
   if (a.typ === 'auktion') for (const w of Object.values(a.werke || {})) if (w?.preis) g.push(String(w.preis));
-  if (['ziehen', 'auktion'].includes(a.typ)) for (const x of l.abschnitte || []) if (x?.titel) g.push(String(x.titel).slice(0, 40));
+  if (['ziehen', 'auktion', 'bilder'].includes(a.typ)) for (const x of l.abschnitte || []) if (x?.titel) g.push(String(x.titel).slice(0, 40));
   if (l.link?.url) g.push(l.link.url);
   if (a.typ === 'deutung') for (const f of a.felder || []) if (f?.meins) g.push(String(f.meins).slice(0, 40));
   if (l.geschenk?.text) g.push(l.geschenk.text.slice(0, 40));
@@ -696,6 +708,7 @@ async function main() {
     if (t.antwort?.typ === 'linien') h.update('linien-v3');
     if (t.antwort?.typ === 'wahrfalsch') h.update('wahrfalsch-v2');
     if (t.antwort?.typ === 'auktion') h.update('auktion-v2');
+    if (t.antwort?.typ === 'bilder' && t.antwort.einzeln) h.update('bilder-einzeln-v1');
     if (t.antwort?.typ === 'auswahl' && t.antwort.sofort) h.update('auswahl-sofort-v1');
     if (t.antwort?.typ === 'quiz' && (t.antwort.optionenFest || t.loesung?.galerie)) h.update('quiz-fest-v1'); // größere Porträts
     for (const f of [...referenzierteDateien(n, t), maylaDatei(n)].filter(Boolean)) h.update(f).update(fs.readFileSync(f));

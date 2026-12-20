@@ -1,6 +1,6 @@
 // Wiederverwendbare Bausteine: Medien (Bild, Audio, Video, YouTube, Zoom, Hinweise)
 // und Antwort-Typen (Freitext, Auswahl, Schätzung, Zuordnung, Memory, Bilder, Finalcode).
-import { antwortString, teilOeffnen, aesSchluessel, entschluesseln, unb64, bytes2text } from './kern.js?v=58943716';
+import { antwortString, teilOeffnen, aesSchluessel, entschluesseln, unb64, bytes2text } from './kern.js?v=e75333f3';
 
 export function el(tag, attrs = {}, ...kinder) {
   const e = document.createElement(tag);
@@ -681,6 +681,63 @@ export function baueAntwort(def, { teilPruefen, teilExtra, absenden, zeigeGross 
       break;
     }
     case 'bilder': {
+      if (def.einzeln) {
+        // Jedes Bild einzeln prüfen; gelöste Bilder bleiben gespeichert. Sind alle richtig, öffnet sich die Auflösung.
+        knopf.hidden = true;
+        const speicher = 'kuk.bilder.' + Array.from(def.bilder.map((b) => b.src.slice(-40)).join('|')).reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36);
+        let stand = {};
+        try { stand = JSON.parse(localStorage.getItem(speicher) || '{}') || {}; } catch { stand = {}; }
+        const geloest = def.bilder.map(() => null);
+        const liste = el('div', { class: 'bilderliste bilderliste-einzeln' });
+        const fertig = () => { if (geloest.every(Boolean)) setTimeout(() => absenden(geloest), 700); };
+        const karten = def.bilder.map((b, i) => {
+          const img = el('img', { src: b.src, alt: `Werk ${i + 1}`, loading: 'lazy' });
+          img.addEventListener('click', () => zeigeGross(b.src));
+          const input = el('input', { type: 'text', class: 'eingabe', placeholder: def.platzhalter, 'aria-label': `${def.platzhalter} zu Werk ${i + 1}`, autocapitalize: 'off', autocorrect: 'off', autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'done' });
+          const pruef = el('button', { type: 'button', class: 'knopf knopf-klein bild-pruefen' }, 'Prüfen');
+          const status = el('p', { class: 'bild-status', role: 'status', 'aria-live': 'polite' });
+          const karte = el('div', { class: 'bildkarte' }, el('span', { class: 'bildkarte-nr' }, `Werk ${i + 1}`), img, el('div', { class: 'bild-zeile' }, input, pruef), status);
+          const loesen = (wert, frisch) => {
+            geloest[i] = antwortString.text(wert);
+            karte.classList.add('geloest'); input.value = wert; input.disabled = true; pruef.disabled = true; pruef.textContent = '✓';
+            status.className = 'bild-status richtig'; status.textContent = 'Richtig erkannt!';
+            if (frisch) { stand[i] = wert; try { localStorage.setItem(speicher, JSON.stringify(stand)); } catch { /* egal */ } feenstaub(karte, 16, false); ziehenTon().richtig(); }
+          };
+          const pruefen = async () => {
+            if (geloest[i] || pruef.disabled) return;
+            const wert = input.value.trim();
+            if (!wert) { status.className = 'bild-status'; status.textContent = 'Bitte gib zuerst etwas ein.'; return; }
+            tonEntsperren();
+            pruef.disabled = true; pruef.textContent = 'Prüfe …';
+            const k = await teilPruefen(i, antwortString.text(wert)).catch(() => null);
+            if (k) { loesen(wert, true); input.blur(); fertig(); return; }
+            pruef.disabled = false; pruef.textContent = 'Prüfen';
+            ziehenTon().falsch();
+            status.className = 'bild-status falsch'; void status.offsetWidth; status.classList.add('wackeln');
+            const f = def.falsch?.length ? def.falsch : ['Leider falsch. Schau nochmal genau hin!'];
+            let satz = f[Math.floor(Math.random() * f.length)];
+            if (f.length > 1) while (satz === status.textContent) satz = f[Math.floor(Math.random() * f.length)];
+            status.textContent = satz;
+          };
+          pruef.addEventListener('click', pruefen);
+          input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); pruefen(); } });
+          input.addEventListener('input', () => { if (status.classList.contains('falsch')) { status.textContent = ''; status.className = 'bild-status'; } });
+          liste.append(karte);
+          return { loesen, i };
+        });
+        form.append(liste);
+        // Gespeicherte Einzel-Lösungen wiederherstellen (nur, wenn sie den Teil wirklich öffnen)
+        (async () => {
+          for (const { loesen, i } of karten) {
+            if (typeof stand[i] !== 'string') continue;
+            if (await teilPruefen(i, antwortString.text(stand[i])).catch(() => null)) loesen(stand[i], false);
+          }
+          fertig();
+        })();
+        hinweisLeer = 'Bitte erkenne zuerst alle Werke.';
+        sammeln = () => (geloest.every(Boolean) ? geloest : null);
+        break;
+      }
       const felder = [];
       const liste = el('div', { class: 'bilderliste' });
       def.bilder.forEach((b, i) => {
