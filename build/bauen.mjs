@@ -351,7 +351,7 @@ async function baueTuer(n, t) {
       teile.push({ varianten: liste(a.richtig).map(antwortString.text), iter: ITER_CODE });
       break;
     case 'auswahl':
-      oeffentlich = { typ: 'auswahl', frage: a.frage || '', optionen: a.mischen ? mische(a.optionen) : a.optionen };
+      oeffentlich = { typ: 'auswahl', frage: a.frage || '', optionen: a.mischen ? mische(a.optionen) : a.optionen, sofort: !!a.sofort };
       teile.push({ varianten: [antwortString.wahl(a.richtig)], iter: ITER_WAHL });
       break;
     case 'schaetzung':
@@ -696,6 +696,7 @@ async function main() {
     if (t.antwort?.typ === 'linien') h.update('linien-v3');
     if (t.antwort?.typ === 'wahrfalsch') h.update('wahrfalsch-v2');
     if (t.antwort?.typ === 'auktion') h.update('auktion-v2');
+    if (t.antwort?.typ === 'auswahl' && t.antwort.sofort) h.update('auswahl-sofort-v1');
     if (t.antwort?.typ === 'quiz' && (t.antwort.optionenFest || t.loesung?.galerie)) h.update('quiz-fest-v1'); // größere Porträts
     for (const f of [...referenzierteDateien(n, t), maylaDatei(n)].filter(Boolean)) h.update(f).update(fs.readFileSync(f));
     const hash = h.digest('hex').slice(0, 12);

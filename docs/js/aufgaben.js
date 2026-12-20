@@ -1,6 +1,6 @@
 // Wiederverwendbare Bausteine: Medien (Bild, Audio, Video, YouTube, Zoom, Hinweise)
 // und Antwort-Typen (Freitext, Auswahl, Schätzung, Zuordnung, Memory, Bilder, Finalcode).
-import { antwortString, teilOeffnen, aesSchluessel, entschluesseln, unb64, bytes2text } from './kern.js?v=b7f87a84';
+import { antwortString, teilOeffnen, aesSchluessel, entschluesseln, unb64, bytes2text } from './kern.js?v=58943716';
 
 export function el(tag, attrs = {}, ...kinder) {
   const e = document.createElement(tag);
@@ -154,11 +154,28 @@ export function baueAntwort(def, { teilPruefen, teilExtra, absenden, zeigeGross 
         const b = el('button', { type: 'button', class: 'option', role: 'radio', 'aria-checked': 'false' },
           el('span', { class: 'option-buchstabe' }, def.typ === 'schaetzung' ? '≈' : String.fromCharCode(65 + i)), el('span', {}, o));
         b.addEventListener('click', () => {
+          if (b.classList.contains('ausgegraut')) return;
           gewaehlt = o;
           liste.querySelectorAll('.option').forEach((x) => x.setAttribute('aria-checked', String(x === b)));
+          // sofort: Antippen prüft direkt (kein Prüfen-Knopf)
+          if (def.sofort) { zuletzt = b; tonEntsperren(); absenden([antwortString.wahl(o)]); }
         });
         liste.append(b);
       });
+      let zuletzt = null;
+      if (def.sofort) {
+        knopf.hidden = true;
+        liste.classList.add('optionen-sofort');
+        // Falsch: Knopf wackelt kurz und bleibt dezent ausgegraut
+        rueckmeldung = async () => {
+          if (!zuletzt) return;
+          zuletzt.setAttribute('aria-checked', 'false');
+          zuletzt.classList.add('ausgegraut'); zuletzt.disabled = true;
+          zuletzt.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-8px)' }, { transform: 'translateX(8px)' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(0)' }], { duration: 340 });
+          navigator.vibrate?.(60);
+        };
+        nachSperren = () => liste.querySelectorAll('.option.ausgegraut').forEach((x) => { x.disabled = true; });
+      }
       if (def.einheit) form.append(el('p', { class: 'antwort-klein' }, `Angabe in ${def.einheit}`));
       form.append(liste);
       hinweisLeer = 'Bitte wähle zuerst eine Antwort aus.';

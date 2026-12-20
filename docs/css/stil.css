@@ -631,3 +631,8 @@ video { width: 100%; border: var(--rand); background: #000; }
 .auktion-runde:not(.geboten) .auktion-werk:hover { transform: translateY(-2px); }
 .auktion-runde.geboten .auktion-werk.auktion-gewinner { opacity: 1; border-color: var(--tanne); background: #fff; }
 .auktion-runde.auktion-falsch .auktion-werk[aria-checked="true"] { border-color: #b4524c; opacity: .8; }
+
+/* Auswahl mit Sofort-Prüfung: große Knöpfe untereinander, falsche bleiben ausgegraut */
+.optionen-sofort { display: grid; grid-template-columns: 1fr; gap: 10px; }
+.optionen-sofort .option { min-height: 56px; font-size: 18px; }
+.option.ausgegraut, .option.ausgegraut:disabled { opacity: .38; filter: grayscale(1); cursor: not-allowed; text-decoration: line-through; }
