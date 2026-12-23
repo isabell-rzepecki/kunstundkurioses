@@ -1,6 +1,6 @@
 // Wiederverwendbare Bausteine: Medien (Bild, Audio, Video, YouTube, Zoom, Hinweise)
 // und Antwort-Typen (Freitext, Auswahl, Schätzung, Zuordnung, Memory, Bilder, Finalcode).
-import { antwortString, teilOeffnen, aesSchluessel, entschluesseln, unb64, bytes2text } from './kern.js?v=e75333f3';
+import { antwortString, teilOeffnen, aesSchluessel, entschluesseln, unb64, bytes2text } from './kern.js?v=31af8e83';
 
 export function el(tag, attrs = {}, ...kinder) {
   const e = document.createElement(tag);
@@ -282,7 +282,7 @@ export function baueAntwort(def, { teilPruefen, teilExtra, absenden, zeigeGross 
       }
       const aktualisieren = () => {
         const z = antworten.filter(Boolean).length;
-        status.textContent = z === N ? 'Alles an seinem Platz!' : `${z} von ${N} Werken richtig einsortiert`;
+        status.textContent = z === N ? 'Alles richtig einsortiert!' : `${z} von ${N} Werken richtig einsortiert`;
       };
       const waehle = (i) => {
         gewaehlt = gewaehlt === i ? null : i;
@@ -501,6 +501,130 @@ export function baueAntwort(def, { teilPruefen, teilExtra, absenden, zeigeGross 
       })();
       sammeln = () => (wahl.length === R ? [antwortString.wahl(`${satz + 1}|${wahl}`)] : null);
       hinweisLeer = 'Bitte biete zuerst in allen Runden.';
+      break;
+    }
+    case 'schiebe': {
+      // 3 × 3-Schiebepuzzle; Feld 8 (unten rechts) ist leer. Erst wenn das Bild komplett ist, entstehen Eingabe, Prüfen und Tipp.
+      knopf.hidden = true;
+      const N = 3, LEER = N * N - 1;
+      const speicher = 'kuk.schiebe.' + Array.from(def.bild.slice(-60)).reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36);
+      const nachbarn = (p) => { const r = Math.floor(p / N), c = p % N, x = []; if (r > 0) x.push(p - N); if (r < N - 1) x.push(p + N); if (c > 0) x.push(p - 1); if (c < N - 1) x.push(p + 1); return x; };
+      const geloestStand = () => Array.from({ length: N * N }, (_, i) => i); // stand[feld] = kachel
+      const falschLiegend = (st) => st.filter((k, f) => k !== LEER && k !== f).length;
+      const abstand = (st) => st.reduce((sum, k, f) => (k === LEER ? sum : sum + Math.abs(Math.floor(k / N) - Math.floor(f / N)) + Math.abs((k % N) - (f % N))), 0);
+      const mischen = () => {
+        for (;;) {
+          const st = geloestStand(); let leer = LEER, vorher = -1;
+          const zuege = 80 + Math.floor(Math.random() * 41);
+          for (let z = 0; z < zuege; z++) {
+            const moeglich = nachbarn(leer).filter((x) => x !== vorher);
+            const w = moeglich[Math.floor(Math.random() * moeglich.length)];
+            st[leer] = st[w]; st[w] = LEER; vorher = leer; leer = w;
+          }
+          if (falschLiegend(st) >= 6 && abstand(st) >= 10) return st;
+        }
+      };
+      let zustand = null;
+      try { zustand = JSON.parse(localStorage.getItem(speicher) || 'null'); } catch { zustand = null; }
+      const gueltig = (z) => z && Array.isArray(z.st) && z.st.length === N * N && new Set(z.st).size === N * N && z.st.every((k) => Number.isInteger(k) && k >= 0 && k < N * N);
+      if (!gueltig(zustand)) zustand = { st: mischen(), zuege: 0, fertig: false };
+      const merke = () => { try { localStorage.setItem(speicher, JSON.stringify(zustand)); } catch { /* egal */ } };
+      merke();
+
+      const brett = el('div', { class: 'schiebe-brett', role: 'grid', 'aria-label': 'Schiebepuzzle, 3 mal 3 Felder' });
+      const kacheln = [];
+      for (let k = 0; k < N * N; k++) {
+        const kachel = el('div', { class: `schiebe-kachel${k === LEER ? ' schiebe-letzte' : ''}`, 'data-k': String(k), role: 'gridcell', 'aria-label': `Teil ${k + 1}` });
+        kachel.style.backgroundImage = `url("${def.bild}")`;
+        kachel.style.backgroundPosition = `${(k % N) * 50}% ${Math.floor(k / N) * 50}%`;
+        kacheln.push(kachel); brett.append(kachel);
+      }
+      const glanz = el('div', { class: 'schiebe-glanz', 'aria-hidden': 'true' });
+      const vorlage = el('img', { class: 'schiebe-vorlage', src: def.bild, alt: '', draggable: 'false' });
+      brett.append(vorlage, glanz);
+      const zaehler = el('span', { class: 'schiebe-zaehler', 'aria-live': 'polite' });
+      const neuKnopf = el('button', { type: 'button', class: 'knopf knopf-klein schiebe-neu' }, 'Neu mischen');
+      const vorlageKnopf = el('button', { type: 'button', class: 'knopf knopf-klein schiebe-vorlage-knopf' }, 'Vorlage zeigen');
+      const leiste = el('div', { class: 'schiebe-leiste' }, zaehler, el('span', { class: 'schiebe-knoepfe' }, vorlageKnopf, neuKnopf));
+      const unten = el('div', { class: 'schiebe-unten' });
+      form.append(leiste, brett, unten);
+
+      const zeichne = () => {
+        zustand.st.forEach((k, f) => { kacheln[k].style.transform = `translate(${(f % N) * 100}%, ${Math.floor(f / N) * 100}%)`; });
+        zaehler.textContent = `${zustand.zuege} ${zustand.zuege === 1 ? 'Zug' : 'Züge'}`;
+      };
+      const leerFeld = () => zustand.st.indexOf(LEER);
+      let eingabeDa = false;
+      const zeigeEingabe = () => {
+        if (eingabeDa) return; eingabeDa = true;
+        leiste.classList.add('versteckt');
+        const input = el('input', { type: 'text', class: 'eingabe schiebe-eingabe', placeholder: def.platzhalter, 'aria-label': def.platzhalter, autocapitalize: 'off', autocorrect: 'off', autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'done' });
+        const pruef = el('button', { type: 'button', class: 'knopf schiebe-pruefen' }, 'Prüfen');
+        const tippText = el('p', { class: 'schiebe-tipp-text', hidden: '' }, def.hinweis);
+        const tipp = el('button', { type: 'button', class: 'schiebe-tipp' }, `💡 ${def.hinweisKnopf}`);
+        tipp.addEventListener('click', () => { tippText.hidden = false; tipp.remove(); });
+        const senden = () => { if (!input.value.trim()) { input.focus(); return; } absenden([antwortString.text(input.value)]); };
+        pruef.addEventListener('click', senden);
+        input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); senden(); } });
+        if (def.frageNachher) unten.append(el('p', { class: 'schiebe-frage' }, def.frageNachher));
+        unten.append(el('div', { class: 'bild-zeile' }, input, pruef));
+        if (def.hinweis) unten.append(tipp, tippText);
+        unten.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 400, easing: 'ease-out' });
+      };
+      const fertigMachen = (frisch) => {
+        brett.classList.add('komplett');
+        if (frisch) {
+          glanz.animate([{ transform: 'translateX(-120%) skewX(-20deg)', opacity: 0 }, { opacity: 1, offset: 0.2 }, { transform: 'translateX(220%) skewX(-20deg)', opacity: 0 }], { duration: 1100, delay: 350, easing: 'ease-in-out' });
+          feenstaub(brett, 30, true); ziehenTon().fertig();
+          setTimeout(zeigeEingabe, 1300);
+        } else zeigeEingabe();
+      };
+      const ziehe = (k) => {
+        if (zustand.fertig) return false;
+        const f = zustand.st.indexOf(k), leer = leerFeld();
+        if (!nachbarn(leer).includes(f)) return false;
+        tonEntsperren();
+        zustand.st[leer] = k; zustand.st[f] = LEER; zustand.zuege++;
+        zeichne();
+        if (zustand.st.every((x, i) => x === i)) { zustand.fertig = true; merke(); fertigMachen(true); } else merke();
+        return true;
+      };
+      // Tippen oder Wischen in Richtung des leeren Felds
+      let start = null;
+      brett.addEventListener('pointerdown', (e) => {
+        const kachel = e.target.closest('.schiebe-kachel'); if (!kachel || zustand.fertig) return;
+        e.preventDefault();
+        start = { k: Number(kachel.dataset.k), x: e.clientX, y: e.clientY, id: e.pointerId };
+        try { brett.setPointerCapture(e.pointerId); } catch { /* egal */ }
+      });
+      brett.addEventListener('pointerup', (e) => {
+        if (!start || e.pointerId !== start.id) return;
+        const { k, x, y } = start; start = null;
+        const dx = e.clientX - x, dy = e.clientY - y, weit = Math.hypot(dx, dy) > 18;
+        if (weit) {
+          const f = zustand.st.indexOf(k), leer = leerFeld();
+          const richtung = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : -1) : (dy > 0 ? N : -N);
+          if (leer - f !== richtung || (Math.abs(richtung) === 1 && Math.floor(leer / N) !== Math.floor(f / N))) { wackle(kacheln[k]); return; }
+        }
+        if (!ziehe(k)) wackle(kacheln[k]);
+      });
+      brett.addEventListener('pointercancel', () => { start = null; });
+      brett.addEventListener('contextmenu', (e) => e.preventDefault());
+      brett.addEventListener('dragstart', (e) => e.preventDefault());
+      // Tastatur: Pfeiltasten schieben die passende Kachel ins leere Feld
+      brett.tabIndex = 0;
+      brett.addEventListener('keydown', (e) => {
+        const leer = leerFeld(), r = Math.floor(leer / N), c = leer % N;
+        const quelle = { ArrowUp: r < N - 1 ? leer + N : -1, ArrowDown: r > 0 ? leer - N : -1, ArrowLeft: c < N - 1 ? leer + 1 : -1, ArrowRight: c > 0 ? leer - 1 : -1 }[e.key];
+        if (quelle == null) return; e.preventDefault(); if (quelle >= 0) ziehe(zustand.st[quelle]);
+      });
+      const wackle = (kachel) => { const t = kachel.style.transform; kachel.animate([{ transform: t }, { transform: `${t} translateX(-3%)` }, { transform: `${t} translateX(3%)` }, { transform: t }], { duration: 220 }); };
+      neuKnopf.addEventListener('click', () => { if (zustand.fertig) return; zustand = { st: mischen(), zuege: 0, fertig: false }; merke(); brett.classList.add('mischt'); zeichne(); setTimeout(() => brett.classList.remove('mischt'), 450); });
+      vorlageKnopf.addEventListener('click', () => { brett.classList.add('vorlage-an'); vorlageKnopf.disabled = true; setTimeout(() => { brett.classList.remove('vorlage-an'); vorlageKnopf.disabled = false; }, 2000); });
+      brett.classList.add('ohne-animation'); zeichne(); requestAnimationFrame(() => requestAnimationFrame(() => brett.classList.remove('ohne-animation')));
+      if (zustand.fertig) fertigMachen(false);
+      hinweisLeer = 'Bitte gib zuerst eine Antwort ein.';
+      sammeln = () => { const i = unten.querySelector('input'); return i?.value.trim() ? [antwortString.text(i.value)] : null; };
       break;
     }
     case 'wahrfalsch': {
@@ -1295,6 +1419,7 @@ function quizTon(dateien, wurzel) {
 // ------------------------------------------------------------ Hintergrundmusik für ein ganzes Türchen
 // „orgel“: ruhige, warme Orgelakkorde, die langsam ineinander übergehen – im Browser erzeugt.
 export function hintergrundMusik(art) {
+  if (art && typeof art === 'object' && art.datei) return dateiMusik(art);
   if (art !== 'orgel') return null;
   let an = true;
   try { an = localStorage.getItem(TON_SPEICHER) !== 'aus'; } catch { /* egal */ }
@@ -1454,4 +1579,52 @@ function hammerSchlag(ziel) {
   ], { duration: 1500, easing: 'ease-out' });
   setTimeout(() => ziel.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(4px)' }, { transform: 'translateY(0)' }], { duration: 180 }), 720);
   setTimeout(() => ebene.remove(), 1600);
+}
+
+
+/** Eigene Hintergrundmusik (MP3, ohne Tags) in Dauerschleife, leise eingeblendet; Lautsprecher-Knopf oben rechts. */
+function dateiMusik({ datei, lautstaerke = 0.4 }) {
+  let an = true;
+  try { an = localStorage.getItem(TON_SPEICHER) !== 'aus'; } catch { /* egal */ }
+  let puffer = null, laeuft = null, beendet = false, laedt = null;
+  const lade = async () => {
+    if (puffer) return puffer;
+    if (!laedt) laedt = (async () => { const c = tonEntsperren(); const roh = await (await fetch(datei)).arrayBuffer(); puffer = await new Promise((ok, nein) => c.decodeAudioData(roh, ok, nein)); return puffer; })();
+    return laedt;
+  };
+  async function start() {
+    if (laeuft || beendet || !an) return;
+    const c = tonEntsperren(); if (!c) return;
+    laeuft = { wartet: true };
+    try { await lade(); } catch { laeuft = null; return; }
+    if (beendet || !an || !laeuft?.wartet) { laeuft = null; return; }
+    if (c.state === 'suspended') { try { await c.resume(); } catch { /* egal */ } }
+    const quelle = c.createBufferSource(); quelle.buffer = puffer; quelle.loop = true;
+    const g = c.createGain(); g.gain.setValueAtTime(0.0001, c.currentTime); g.gain.exponentialRampToValueAtTime(lautstaerke, c.currentTime + 2.5);
+    quelle.connect(g).connect(c.destination); quelle.start();
+    laeuft = { quelle, g };
+  }
+  function stopp() {
+    if (!laeuft) return;
+    const l = laeuft; laeuft = null; if (!l.quelle) return;
+    const c = tonEntsperren(); const t = c.currentTime;
+    l.g.gain.cancelScheduledValues(t); l.g.gain.setValueAtTime(Math.max(l.g.gain.value, 0.0001), t); l.g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5);
+    setTimeout(() => { try { l.quelle.stop(); } catch { /* egal */ } l.g.disconnect(); }, 600);
+  }
+  const knopf = el('button', { type: 'button', class: 'ton-knopf ton-knopf-ecke' });
+  const beschriften = () => { knopf.textContent = an ? '🔊' : '🔇'; knopf.setAttribute('aria-pressed', String(an)); knopf.setAttribute('aria-label', an ? 'Musik ausschalten' : 'Musik einschalten'); knopf.title = knopf.getAttribute('aria-label'); };
+  beschriften();
+  knopf.addEventListener('click', () => {
+    an = !an;
+    try { localStorage.setItem(TON_SPEICHER, an ? 'an' : 'aus'); } catch { /* egal */ }
+    beschriften();
+    if (an) start(); else stopp();
+  });
+  const fenster = document.getElementById('fenster');
+  // Start bei der ersten Berührung im Türchen (iOS/Android geben Ton erst nach einer Interaktion frei)
+  const ersteBeruehrung = () => { if (!beendet && an) start(); };
+  fenster?.addEventListener('pointerdown', ersteBeruehrung, { capture: true });
+  fenster?.addEventListener('close', () => { beendet = true; stopp(); fenster.removeEventListener('pointerdown', ersteBeruehrung, { capture: true }); }, { once: true });
+  if (an) setTimeout(() => { if (!beendet && tonBereit()) start(); }, 200);
+  return { knopf, ecke: true };
 }

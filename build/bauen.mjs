@@ -139,6 +139,8 @@ function referenzierteDateien(n, t) {
   }
   if (a.typ === 'bilder') for (const b of a.bilder || []) if (b.datei) liste.push(b.datei);
   if (a.typ === 'ziehen') for (const w of a.werke || []) if (w.bild) liste.push(w.bild);
+  if (a.typ === 'schiebe' && a.bild) liste.push(a.bild);
+  if (/\.mp3$/i.test(t.hintergrundmusik || '')) liste.push(t.hintergrundmusik);
   if (a.typ === 'auktion') for (const w of Object.values(a.werke || {})) if (w?.bild) liste.push(w.bild);
   if (a.typ === 'linien') for (const p of a.paare || []) { const d = p.bild || portraetDatei(n, p.name || ''); if (d) liste.push(path.basename(d)); }
   if (a.typ === 'quiz') { for (const w of a.werke || []) if (w.bild) liste.push(w.bild); for (const k of ['musik', 'tonRichtig', 'tonFalsch']) if (a[k]) liste.push(a[k]); }
@@ -155,7 +157,7 @@ function pruefe(n, t) {
   for (const k of ['titel', 'aufgabe']) if (!String(t[k] ?? '').trim()) fehler.push(`${k} ist leer`);
   const a = t.antwort || {};
   if (n !== 24 && a.typ !== 'deutung' && !String(t.loesung?.text ?? '').trim()) fehler.push('loesung.text ist leer');
-  const typen = ['freitext', 'auswahl', 'schaetzung', 'zuordnung', 'memory', 'bilder', 'finalcode', 'deutung', 'quiz', 'regler', 'linien', 'wahrfalsch', 'ziehen', 'auktion'];
+  const typen = ['freitext', 'auswahl', 'schaetzung', 'zuordnung', 'memory', 'bilder', 'finalcode', 'deutung', 'quiz', 'regler', 'linien', 'wahrfalsch', 'ziehen', 'auktion', 'schiebe'];
   if (!typen.includes(a.typ)) fehler.push(`antwort.typ muss einer von ${typen.join('/')} sein`);
   const liste = (x) => (Array.isArray(x) ? x : x ? [x] : []);
   if (a.typ === 'freitext' && Array.isArray(a.felder)) {
@@ -209,6 +211,10 @@ function pruefe(n, t) {
   if (a.typ === 'bilder' && a.einzeln) {
     for (const [i, b] of (a.bilder || []).entries()) if (!b?.datei || !liste(b.richtig).length) fehler.push(`antwort.bilder[${i}] braucht datei und richtig`);
     for (const [i, x] of (t.loesung?.abschnitte || []).entries()) if (!(Number.isInteger(x?.werk) && x.werk >= 1 && x.werk <= (a.bilder || []).length)) fehler.push(`loesung.abschnitte[${i}].werk muss eine Bild-Nummer sein`);
+  }
+  if (a.typ === 'schiebe') {
+    if (!a.bild) fehler.push('antwort.bild fehlt (das Cover fürs Puzzle)');
+    if (!liste(a.richtig).length) fehler.push('antwort.richtig braucht mindestens eine Antwort');
   }
   if (a.typ === 'ziehen') {
     if ((a.werke || []).length < 2) fehler.push('antwort.werke braucht mindestens 2 Einträge');
@@ -504,6 +510,13 @@ async function baueTuer(n, t) {
       oeffentlich = { typ: 'auktion', frage: a.frage || '', werke, saetze, pruefungen, mindestens, falsch: (t.falschMeldungen || []).filter((x) => typeof x === 'string') };
       break;
     }
+    case 'schiebe': {
+      // Schiebepuzzle 3 × 3 (das Bild ist kein Geheimnis), danach Freitext; die Antwort öffnet den Inhalt
+      const buf = await sharp(M(a.bild)).rotate().resize({ width: 900, height: 900, fit: 'cover', position: 'centre' }).webp({ quality: 82 }).toBuffer();
+      teile.push({ varianten: liste(a.richtig).map(antwortString.text), iter: ITER_TEXT });
+      oeffentlich = { typ: 'schiebe', bild: 'data:image/webp;base64,' + buf.toString('base64'), platzhalter: a.platzhalter || 'Deine Antwort', frage: '', frageNachher: a.frage || '', hinweis: a.hinweis || '', hinweisKnopf: a.hinweisKnopf || 'Tipp' };
+      break;
+    }
     case 'wahrfalsch': {
       // Ein Teil pro Aussage: so kann die Seite nach dem Prüfen sagen, wie viele stimmen (aber nicht welche)
       const optionen = a.optionen || ['Wahr', 'Erfunden'];
@@ -576,8 +589,10 @@ async function baueTuer(n, t) {
     .map((x) => (typeof x === 'string' ? x : x && typeof x.text === 'string' ? (x.nurVorGanzemBild ? { text: x.text, vorGanz: true } : x.text) : ''))
     .filter((x) => (typeof x === 'string' ? x.trim() : x.text.trim()));
   const HINTERGRUND = ['orgel'];
-  if (t.hintergrundmusik && !HINTERGRUND.includes(t.hintergrundmusik)) warnungen.push(`Tür ${n}: hintergrundmusik „${t.hintergrundmusik}“ gibt es nicht (möglich: ${HINTERGRUND.join(', ')})`);
-  const aufgabe = { titel: t.titel, untertitel: t.untertitel || '', text: t.aufgabe, medien, antwort: oeffentlich, falsch: falsch.length ? falsch : undefined, hintergrundmusik: HINTERGRUND.includes(t.hintergrundmusik) ? t.hintergrundmusik : undefined };
+  if (t.hintergrundmusik && !HINTERGRUND.includes(t.hintergrundmusik) && !/\.mp3$/i.test(t.hintergrundmusik)) warnungen.push(`Tür ${n}: hintergrundmusik „${t.hintergrundmusik}“ gibt es nicht (möglich: ${HINTERGRUND.join(', ')})`);
+  // Hintergrundmusik: eingebaute Orgel oder eigene MP3 (ohne Tags, ohne Dateinamen mitverschlüsselt)
+  const eigeneMusik = /\.mp3$/i.test(t.hintergrundmusik || '') ? { datei: dateiDataUrl(n, M(t.hintergrundmusik)), lautstaerke: t.musikLautstaerke ?? 0.4 } : null;
+  const aufgabe = { titel: t.titel, untertitel: t.untertitel || '', text: t.aufgabe, medien, antwort: oeffentlich, falsch: falsch.length ? falsch : undefined, hintergrundmusik: eigeneMusik || (HINTERGRUND.includes(t.hintergrundmusik) ? t.hintergrundmusik : undefined) };
 
   // Lösung
   const l = t.loesung || {};
@@ -650,6 +665,10 @@ function geheimnisse(n, t) {
   const a = t.antwort || {};
   const liste = (x) => (Array.isArray(x) ? x : x ? [x] : []);
   if (['freitext', 'finalcode'].includes(a.typ)) g.push(...liste(a.richtig));
+  // Viele kurze Varianten (z. B. „schrei“) stecken auch in harmlosen Wörtern – nur die längeren prüfen
+  const lang = (x) => liste(x).filter((v) => String(v).replace(/\s+/g, ' ').trim().length >= 9);
+  if (a.typ === 'schiebe') g.push(...lang(a.richtig));
+  if (a.typ === 'bilder' && a.einzeln) for (const b of a.bilder || []) g.push(...lang(b.richtig));
   if (a.typ === 'freitext' && Array.isArray(a.felder)) for (const f of a.felder) g.push(...liste(f?.richtig));
   if (a.typ === 'bilder') for (const b of a.bilder || []) for (const f of a.felder || []) g.push(...liste(b.antworten?.[f]));
   const l = t.loesung || {};
@@ -708,6 +727,7 @@ async function main() {
     if (t.antwort?.typ === 'linien') h.update('linien-v3');
     if (t.antwort?.typ === 'wahrfalsch') h.update('wahrfalsch-v2');
     if (t.antwort?.typ === 'auktion') h.update('auktion-v2');
+    if (t.antwort?.typ === 'schiebe') h.update('schiebe-v2');
     if (t.antwort?.typ === 'bilder' && t.antwort.einzeln) h.update('bilder-einzeln-v1');
     if (t.antwort?.typ === 'auswahl' && t.antwort.sofort) h.update('auswahl-sofort-v1');
     if (t.antwort?.typ === 'quiz' && (t.antwort.optionenFest || t.loesung?.galerie)) h.update('quiz-fest-v1'); // größere Porträts
