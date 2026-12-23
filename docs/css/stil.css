@@ -704,3 +704,40 @@ video { width: 100%; border: var(--rand); background: #000; }
 .wimmel-rahmen.gefunden { cursor: grab; }
 .antwort-wimmel.ergebnis .wimmel-status, .antwort-wimmel.ergebnis .wimmel-tipps, .antwort-wimmel.ergebnis .wimmel-quer { display: none; }
 .antwort-wimmel.ergebnis { margin-bottom: 18px; }
+
+/* ------------------------------------------------------------ Grand Finale (Buchstaben) */
+.finale-feld { container-type: inline-size; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 18px; margin: 4px 0 16px; --g: 4px; }
+.finale-wort { display: flex; gap: var(--g); flex-wrap: nowrap; }
+.finale-kasten { --k: min(46px, calc((100cqw - (var(--max) - 1) * var(--g)) / var(--max))); width: var(--k); height: calc(var(--k) * 1.18); display: grid; place-items: center; border: 2px solid var(--tinte); background: #fff; box-shadow: 2px 2px 0 var(--tinte); font-weight: 800; font-size: calc(var(--k) * .6); line-height: 1; text-transform: uppercase; perspective: 400px; }
+.finale-kasten.offen { background: #fff8d6; }
+.finale-kasten.dreht .finale-zeichen { display: inline-block; animation: finale-dreh .6s cubic-bezier(.2, .7, .2, 1); }
+.finale-kasten.dreht { animation: finale-glimm 1s ease-out; }
+@keyframes finale-dreh { from { transform: rotateY(90deg) scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes finale-glimm { 0% { box-shadow: 2px 2px 0 var(--tinte), 0 0 0 0 rgba(255, 215, 0, .9); } 40% { box-shadow: 2px 2px 0 var(--tinte), 0 0 16px 6px rgba(255, 215, 0, .8); } 100% { box-shadow: 2px 2px 0 var(--tinte), 0 0 0 0 rgba(255, 215, 0, 0); } }
+.finale-kasten.leuchtet { background: #ffe066; animation: finale-leuchten .7s ease-out; }
+@keyframes finale-leuchten { 0% { transform: scale(1); } 40% { transform: scale(1.18); box-shadow: 2px 2px 0 var(--tinte), 0 0 22px 8px rgba(255, 215, 0, .9); } 100% { transform: scale(1); } }
+.finale-feld.geschafft .finale-kasten { background: #ffe066; }
+.finale-eingabezeile { display: flex; gap: 10px; justify-content: center; align-items: stretch; margin: 0 0 6px; }
+.finale-eingabe { width: 64px; flex: 0 0 64px; text-align: center; font-size: 26px !important; font-weight: 800; text-transform: uppercase; padding: 6px 0; min-height: 52px; }
+.finale-eingabezeile .knopf { margin: 0; }
+.finale-status { min-height: 1.4em; margin: 4px 0 8px; text-align: center; font-weight: 600; }
+.finale-status.falsch { color: var(--rot); }
+.finale-leiste { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; justify-content: center; margin: 0 0 14px; font-size: 14px; }
+.finale-leiste-titel, .finale-leer { opacity: .7; }
+.finale-chip { display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 4px; border: 2px solid var(--tinte); background: #fff; font-weight: 800; font-size: 14px; }
+.finale-chip.nix { opacity: .4; text-decoration: line-through; }
+.finale-wissen { display: block; margin: 0 auto 10px; }
+.finale-satz { display: grid; gap: 8px; }
+.finale-satz .eingabe { font-size: 16px; text-transform: uppercase; }
+.finale-satz .knopf { margin: 0; }
+.finale-steuerung.weg { display: none; }
+.antwort-buchstaben.ergebnis { margin-bottom: 18px; }
+.finale-wahl { margin: 22px 0 6px; }
+.finale-wahl-knoepfe { display: grid; gap: 12px; }
+.finale-wahl-knoepfe .knopf { margin: 0; width: 100%; min-height: 52px; }
+.finale-wahl-karte { padding: 16px 18px; border: var(--rand); background: #fff8d6; box-shadow: var(--schatten); }
+.finale-wahl-karte.frisch { animation: finale-auf .5s cubic-bezier(.2, .7, .2, 1); }
+@keyframes finale-auf { from { transform: translateY(10px) scale(.97); opacity: 0; } to { transform: none; opacity: 1; } }
+.finale-wahl-gewaehlt { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; opacity: .7; font-weight: 700; }
+.finale-wahl-text p { margin: 0 0 8px; }
+.finale-wahl-link { background: none; border: 0; padding: 6px 0; margin-top: 4px; font: inherit; font-size: 14px; color: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; opacity: .8; }

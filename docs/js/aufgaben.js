@@ -1,6 +1,6 @@
 // Wiederverwendbare Bausteine: Medien (Bild, Audio, Video, YouTube, Zoom, Hinweise)
 // und Antwort-Typen (Freitext, Auswahl, Schätzung, Zuordnung, Memory, Bilder, Finalcode).
-import { antwortString, teilOeffnen, aesSchluessel, entschluesseln, unb64, bytes2text } from './kern.js?v=9dac2346';
+import { antwortString, teilOeffnen, aesSchluessel, entschluesseln, unb64, bytes2text, schluesselAusAntwort } from './kern.js?v=a7e16805';
 
 export function el(tag, attrs = {}, ...kinder) {
   const e = document.createElement(tag);
@@ -501,6 +501,141 @@ export function baueAntwort(def, { teilPruefen, teilExtra, absenden, zeigeGross,
       })();
       sammeln = () => (wahl.length === R ? [antwortString.wahl(`${satz + 1}|${wahl}`)] : null);
       hinweisLeer = 'Bitte biete zuerst in allen Runden.';
+      break;
+    }
+    case 'buchstaben': {
+      // Grand Finale: jeder Buchstabe deckt genau eine Stelle auf (Positionen je Buchstabe verschlüsselt).
+      // „Ich weiß es!“ prüft den ganzen Satz; sind alle Stellen offen, wird automatisch gelöst.
+      knopf.hidden = true;
+      const SPEICHER = 'kuk.finale.v1';
+      const gesamt = def.gruppen.reduce((x, y) => x + y, 0);
+      let st = { auf: {}, ein: [] };
+      try { const x = JSON.parse(localStorage.getItem(SPEICHER) || 'null'); if (x && typeof x.auf === 'object' && Array.isArray(x.ein)) st = x; } catch { /* neu */ }
+      const speichern = () => { try { localStorage.setItem(SPEICHER, JSON.stringify(st)); } catch { /* egal */ } };
+      const feld = el('div', { class: 'finale-feld', role: 'group', 'aria-label': `Lösungssatz mit ${gesamt} Buchstaben` });
+      const kaesten = [];
+      let i0 = 0;
+      for (const g of def.gruppen) {
+        const wort = el('div', { class: 'finale-wort' });
+        for (let k = 0; k < g; k++) { const b = el('span', { class: 'finale-kasten' }, el('span', { class: 'finale-zeichen' })); kaesten.push(b); wort.append(b); }
+        feld.append(wort); i0 += g;
+      }
+      feld.style.setProperty('--max', Math.max(...def.gruppen));
+      const setze = (i, z, animiert) => {
+        const b = kaesten[i]; b.querySelector('.finale-zeichen').textContent = z; b.classList.add('offen');
+        if (animiert) { b.classList.remove('dreht'); void b.offsetWidth; b.classList.add('dreht'); }
+      };
+      for (const [i, z] of Object.entries(st.auf)) if (kaesten[i]) setze(Number(i), z, false);
+
+      const leiste = el('p', { class: 'finale-leiste', 'aria-label': 'Bisher eingegeben' });
+      const zeigeLeiste = () => {
+        leiste.textContent = '';
+        if (!st.ein.length) { leiste.append(el('span', { class: 'finale-leer' }, 'Noch keine Buchstaben eingegeben.')); return; }
+        leiste.append(el('span', { class: 'finale-leiste-titel' }, 'Eingegeben: '));
+        st.ein.forEach((x) => leiste.append(el('span', { class: `finale-chip${x.ok ? '' : ' nix'}` }, x.z)));
+      };
+      zeigeLeiste();
+
+      const eingabe = el('input', { type: 'text', class: 'eingabe finale-eingabe', maxlength: '1', inputmode: 'text', autocapitalize: 'characters', autocorrect: 'off', autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'go', 'aria-label': 'Ein Buchstabe', placeholder: '?' });
+      const aufdecken = el('button', { type: 'button', class: 'knopf knopf-haupt finale-aufdecken' }, 'Aufdecken');
+      const zeile1 = el('div', { class: 'finale-eingabezeile' }, eingabe, aufdecken);
+      const status = el('p', { class: 'finale-status', role: 'status', 'aria-live': 'polite' });
+      const wissen = el('button', { type: 'button', class: 'knopf finale-wissen' }, def.knopfWissen || 'Ich weiß es!');
+      const satzFeld = el('input', { type: 'text', class: 'eingabe', placeholder: 'Der ganze Satz', 'aria-label': 'Der ganze Lösungssatz', autocapitalize: 'characters', autocorrect: 'off', autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'done' });
+      const loesen = el('button', { type: 'button', class: 'knopf knopf-haupt' }, 'Lösen');
+      const satzBox = el('div', { class: 'finale-satz', hidden: '' }, satzFeld, loesen);
+      const satzStatus = el('p', { class: 'finale-status', role: 'status', 'aria-live': 'polite' });
+      const steuerung = el('div', { class: 'finale-steuerung' }, zeile1, status, leiste, wissen, satzBox, satzStatus);
+      form.append(feld, steuerung);
+
+      const ton = ziehenTon();
+      const zufallsSatz = (liste, alt, vorher) => { const f = liste?.length ? liste : [alt]; let x = f[Math.floor(Math.random() * f.length)]; if (f.length > 1) while (x === vorher) x = f[Math.floor(Math.random() * f.length)]; return x; };
+      const wackeln = (x) => { x.classList.remove('wackeln'); void x.offsetWidth; x.classList.add('wackeln'); };
+      let fertig = false, beschaeftigt = false;
+      const positionen = new Map();
+      const liesPositionen = async (z) => {
+        if (positionen.has(z)) return positionen.get(z);
+        const e = def.buchstaben[z];
+        const k = await schluesselAusAntwort(antwortString.wahl('b' + z), unb64(e.s), def.iter);
+        const p = JSON.parse(bytes2text(await entschluesseln(k, unb64(e.d))).trim());
+        positionen.set(z, p); return p;
+      };
+
+      const finale = async (antwort, zeichen) => {
+        fertig = true; steuerung.classList.add('weg');
+        // Alle Kästchen füllen und nacheinander aufleuchten lassen
+        [...zeichen].forEach((z, i) => { if (kaesten[i] && !kaesten[i].classList.contains('offen')) setze(i, z, false); });
+        kaesten.forEach((b, i) => setTimeout(() => { b.classList.add('leuchtet'); if (i % 4 === 0) ton.richtig(); }, i * 70));
+        const ende = kaesten.length * 70;
+        const fenster = form.closest('dialog') || document.body;
+        setTimeout(() => {
+          ton.fertig(); feld.classList.add('geschafft');
+          for (let w = 0; w < 7; w++) setTimeout(() => feenstaub(fenster, 70, true), w * 430);
+        }, ende + 150);
+        setTimeout(() => absenden([antwort]), ende + 3300);
+      };
+      const pruefeSatz = async (zeichen, ausEingabe) => {
+        const antwort = antwortString.text(zeichen);
+        const ok = await teilPruefen(0, antwort).catch(() => null);
+        if (ok) { finale(antwort, antwort.slice(5).toUpperCase()); return true; }
+        if (ausEingabe) { satzStatus.className = 'finale-status falsch'; satzStatus.textContent = zufallsSatz(def.falschSatz, 'Leider nicht.', satzStatus.textContent); wackeln(satzFeld); ton.falsch(); }
+        return false;
+      };
+
+      const buchstabeAufdecken = async () => {
+        if (fertig || beschaeftigt) return;
+        const roh = eingabe.value.trim();
+        if (!roh) { eingabe.focus(); return; }
+        const z = roh.toUpperCase();
+        eingabe.value = '';
+        beschaeftigt = true; tonEntsperren();
+        let stelle = null;
+        if (/^[A-Z]$/.test(z)) {
+          const p = await liesPositionen(z).catch(() => []);
+          stelle = p.find((i) => !(i in st.auf)) ?? null;
+        }
+        st.ein.push({ z: z.slice(0, 1), ok: stelle != null });
+        if (stelle != null) {
+          st.auf[stelle] = z; speichern(); zeigeLeiste();
+          setze(stelle, z, true); ton.richtig();
+          status.className = 'finale-status'; status.textContent = '';
+          if (Object.keys(st.auf).length >= gesamt) {
+            const satz = kaesten.map((_, i) => st.auf[i]).join('');
+            beschaeftigt = false; await pruefeSatz(satz, false); return;
+          }
+        } else {
+          speichern(); zeigeLeiste();
+          status.className = 'finale-status falsch';
+          status.textContent = zufallsSatz(def.falschBuchstabe, 'Passt nicht.', status.textContent);
+          wackeln(zeile1); ton.falsch(); navigator.vibrate?.(50);
+        }
+        beschaeftigt = false;
+        eingabe.focus({ preventScroll: true });
+      };
+      eingabe.addEventListener('input', () => { eingabe.value = eingabe.value.slice(-1).toUpperCase(); });
+      eingabe.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); buchstabeAufdecken(); } });
+      aufdecken.addEventListener('click', buchstabeAufdecken);
+      wissen.addEventListener('click', () => { satzBox.hidden = false; wissen.hidden = true; satzFeld.focus(); });
+      const satzLoesen = async () => {
+        if (fertig || beschaeftigt) return;
+        if (!satzFeld.value.trim()) { satzFeld.focus(); return; }
+        beschaeftigt = true; tonEntsperren(); loesen.disabled = true;
+        satzStatus.className = 'finale-status'; satzStatus.textContent = 'Prüfe …';
+        const ok = await pruefeSatz(satzFeld.value, true);
+        if (ok) satzStatus.textContent = '';
+        loesen.disabled = false; beschaeftigt = false;
+      };
+      satzFeld.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); satzLoesen(); } });
+      loesen.addEventListener('click', satzLoesen);
+
+      // Schon gelöst (erneut geöffnet): ganzer Satz steht im Feld
+      if (geloest && /^text:/.test(geloest)) {
+        fertig = true; steuerung.classList.add('weg'); feld.classList.add('geschafft');
+        [...geloest.slice(5).toUpperCase()].forEach((z, i) => kaesten[i] && setze(i, z, false));
+        kaesten.forEach((b) => b.classList.add('leuchtet'));
+      }
+      sammeln = () => null;
+      hinweisLeer = '';
       break;
     }
     case 'wimmel': {

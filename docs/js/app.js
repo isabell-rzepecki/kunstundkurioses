@@ -1,5 +1,5 @@
-import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=9dac2346';
-import { baueMedien, baueAntwort, el, tonEntsperren, hintergrundMusik } from './aufgaben.js?v=9dac2346';
+import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=a7e16805';
+import { baueMedien, baueAntwort, el, tonEntsperren, hintergrundMusik } from './aufgaben.js?v=a7e16805';
 
 // ------------------------------------------------------------ Saalplan
 // Bewusst gemischte Reihenfolge; g = Format (b = breit, h = hoch, g = groß)
@@ -243,7 +243,7 @@ async function oeffneTuer(n) {
       aufgabeBox.classList.add('eingeklappt');
       const fb = fertigBild(); if (fb) inhalt.append(fb);
       // Wimmelbild: bleibt auf Mayla gezoomt über der Auflösung
-      if (aufgabe.antwort?.typ === 'wimmel') {
+      if (['wimmel', 'buchstaben'].includes(aufgabe.antwort?.typ)) {
         const w = baueAntwort(aufgabe.antwort, { geloest: String(FORTSCHRITT[n].a?.[0] || ''), teilPruefen: async () => null, teilExtra: async () => null, absenden: () => {}, zeigeGross });
         w.el.classList.add('ergebnis'); inhalt.append(w.el);
       }
@@ -270,7 +270,7 @@ async function oeffneTuer(n) {
         FORTSCHRITT[n] = { a: antworten, t: Date.now() };
         speichereFortschritt(FORTSCHRITT);
         meldung.textContent = '';
-        const fb = fertigBild(); if (fb) antwort.el.replaceWith(fb); else if (aufgabe.antwort.typ === 'wimmel') antwort.el.classList.add('ergebnis'); else antwort.el.remove();
+        const fb = fertigBild(); if (fb) antwort.el.replaceWith(fb); else if (['wimmel', 'buchstaben'].includes(aufgabe.antwort.typ)) antwort.el.classList.add('ergebnis'); else antwort.el.remove();
         meldung.remove();
         aufgabeBox.classList.add('eingeklappt');
         inhalt.append(loesungsBox);
@@ -396,6 +396,7 @@ function zeigeLoesung(n, l, box, frisch, antworten = []) {
     fig.addEventListener('click', () => zeigeGross(b.src));
     box.append(fig);
   }
+  if (l.wahl) box.append(finaleWahl(l.wahl));
   if (l.audio) box.append(el('audio', { controls: '', src: l.audio, preload: 'none' }));
   if (l.youtube && !ytPlatz) box.append(baueMedien([{ typ: 'youtube', id: l.youtube }], zeigeGross));
   if (l.link?.url && /^https?:\/\//.test(l.link.url)) {
@@ -403,6 +404,37 @@ function zeigeLoesung(n, l, box, frisch, antworten = []) {
   }
   // Die Aufgabe ist jetzt eingeklappt (nur noch der Titel): ganz nach oben, damit Titel und Auflösungsbeginn zu sehen sind
   if (frisch) setTimeout(() => fenster.scrollTo({ top: 0, behavior: 'smooth' }), 60);
+}
+
+/** Grand Finale: „Sofort auspacken“ oder „Lieber, wenn wir uns sehen“ – die Wahl bleibt gespeichert. */
+function finaleWahl(w) {
+  const SPEICHER = 'kuk.finale.wahl';
+  const box = el('div', { class: 'finale-wahl' });
+  const zeige = (wahl, frisch) => {
+    try { if (wahl) localStorage.setItem(SPEICHER, wahl); } catch { /* egal */ }
+    box.textContent = '';
+    if (!wahl) {
+      const k1 = el('button', { type: 'button', class: 'knopf knopf-haupt finale-wahl-knopf' }, w.sofort.knopf);
+      const k2 = el('button', { type: 'button', class: 'knopf finale-wahl-knopf' }, w.spaeter.knopf);
+      k1.addEventListener('click', () => zeige('sofort', true));
+      k2.addEventListener('click', () => zeige('spaeter', true));
+      box.append(el('div', { class: 'finale-wahl-knoepfe' }, k1, k2));
+      return;
+    }
+    const d = w[wahl];
+    const karte = el('div', { class: `finale-wahl-karte finale-wahl-${wahl}${frisch ? ' frisch' : ''}` }, el('p', { class: 'finale-wahl-gewaehlt' }, `Deine Wahl: ${d.knopf}`), absaetze('finale-wahl-text', d.text));
+    if (wahl === 'spaeter' && d.link) {
+      const link = el('button', { type: 'button', class: 'finale-wahl-link' }, d.link);
+      link.addEventListener('click', () => zeige('sofort', true));
+      karte.append(link);
+    }
+    box.append(karte);
+    if (frisch) karte.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+  let alt = null;
+  try { alt = localStorage.getItem(SPEICHER); } catch { /* egal */ }
+  zeige(alt === 'sofort' || alt === 'spaeter' ? alt : null, false);
+  return box;
 }
 
 // ------------------------------------------------------------ Leuchtkasten

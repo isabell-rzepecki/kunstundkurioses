@@ -82,7 +82,7 @@ function maylaDatei(n) {
   const dir = path.join(PRIV, 'mayla');
   if (!fs.existsSync(dir)) return null;
   // Liegen mehrere Dateien da (z. B. alte .jpg und neue .png), gewinnt die zuletzt geänderte
-  const alle = fs.readdirSync(dir).filter((x) => new RegExp(`^mayla-${nn(n)}\\.(jpe?g|png|webp)$`, 'i').test(x))
+  const alle = fs.readdirSync(dir).filter((x) => new RegExp(`^mayla-(${nn(n)}${n === 24 ? '|finale' : ''})\\.(jpe?g|png|webp)$`, 'i').test(x))
     .map((x) => path.join(dir, x)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs);
   if (alle.length > 1 && !maylaGewarnt.has(n)) { maylaGewarnt.add(n); warnungen.push(`Tür ${n}: mehrere Mayla-Fotos gefunden (${alle.map((x) => path.basename(x)).join(', ')}) – verwendet wird das neueste: ${path.basename(alle[0])}`); }
   return alle[0] || null;
@@ -158,7 +158,7 @@ function pruefe(n, t) {
   for (const k of ['titel', 'aufgabe']) if (!String(t[k] ?? '').trim()) fehler.push(`${k} ist leer`);
   const a = t.antwort || {};
   if (n !== 24 && a.typ !== 'deutung' && !String(t.loesung?.text ?? '').trim()) fehler.push('loesung.text ist leer');
-  const typen = ['freitext', 'auswahl', 'schaetzung', 'zuordnung', 'memory', 'bilder', 'finalcode', 'deutung', 'quiz', 'regler', 'linien', 'wahrfalsch', 'ziehen', 'auktion', 'schiebe', 'wimmel'];
+  const typen = ['freitext', 'auswahl', 'schaetzung', 'zuordnung', 'memory', 'bilder', 'finalcode', 'deutung', 'quiz', 'regler', 'linien', 'wahrfalsch', 'ziehen', 'auktion', 'schiebe', 'wimmel', 'buchstaben'];
   if (!typen.includes(a.typ)) fehler.push(`antwort.typ muss einer von ${typen.join('/')} sein`);
   const liste = (x) => (Array.isArray(x) ? x : x ? [x] : []);
   if (a.typ === 'freitext' && Array.isArray(a.felder)) {
@@ -246,9 +246,16 @@ function pruefe(n, t) {
       if (!String(f?.meins ?? '').trim()) fehler.push(`antwort.felder[${i}].meins ist leer`);
     }
   }
-  if (n === 24 && a.typ !== 'finalcode') fehler.push('Tür 24 muss den Typ „finalcode“ haben');
-  if (n === 24 && !t.loesung?.geschenk) fehler.push('loesung.geschenk fehlt');
-  if (n !== 24 && !maylaDatei(n)) {
+  if (n === 24 && !['finalcode', 'buchstaben'].includes(a.typ)) fehler.push('Tür 24 muss den Typ „buchstaben“ (oder „finalcode“) haben');
+  if (n === 24 && a.typ === 'finalcode' && !t.loesung?.geschenk) fehler.push('loesung.geschenk fehlt');
+  if (a.typ === 'buchstaben') {
+    const w = String(a.satz || '').trim().split(/\s+/).filter(Boolean);
+    if (!w.length) fehler.push('antwort.satz fehlt (der Lösungssatz)');
+    for (const x of w) if (!/^[a-z]+$/.test(normalisiere(x)) || normalisiere(x).length !== x.length) fehler.push(`antwort.satz: „${x}“ – bitte nur A–Z (Umlaute ausschreiben: UE statt Ü)`);
+    const l = t.loesung?.wahl;
+    if (l && !(l.sofort?.knopf && l.sofort?.text && l.spaeter?.knopf && l.spaeter?.text)) fehler.push('loesung.wahl braucht sofort {knopf, text} und spaeter {knopf, text, link}');
+  }
+  if ((n !== 24 || a.typ === 'buchstaben') && !maylaDatei(n)) {
     const da = ordnerInhalt(path.join(PRIV, 'mayla')).filter((x) => x.toLowerCase().includes(`mayla-${nn(n)}`) || x.toLowerCase().includes(`mayla-${n}.`) || x.toLowerCase().includes(`mayla ${n}`));
     fehler.push(`Mayla-Foto fehlt: erwartet private/mayla/mayla-${nn(n)}.jpg (oder .jpeg/.png/.webp)` + (da.length ? ` – gefunden wurde aber: ${da.join(', ')}` : ''));
   }
@@ -362,6 +369,27 @@ async function baueTuer(n, t) {
         teile.push({ varianten: liste(a.richtig).map(antwortString.text), iter: ITER_TEXT });
       }
       break;
+    case 'buchstaben': {
+      // Grand Finale: Buchstaben einzeln aufdecken. Pro Buchstabe A–Z eine verschlüsselte Positionsliste
+      // (Schlüssel per PBKDF2 aus dem Buchstaben), Reihenfolge je Buchstabe fest zufällig gemischt.
+      // Der Inhalt öffnet sich nur mit dem ganzen Satz.
+      const woerter = String(a.satz).trim().split(/\s+/).map((w) => normalisiere(w).toUpperCase());
+      const zeichen = woerter.join('');
+      const pos = {};
+      [...zeichen].forEach((z, i) => (pos[z] ||= []).push(i));
+      const laenge = JSON.stringify([...Array(zeichen.length).keys()]).length; // gleich lange Klartexte → keine Längen-Hinweise
+      const buchstaben = {};
+      for (const z of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') {
+        const salz = zufall(16);
+        const k = await schluesselAusAntwort(antwortString.wahl('b' + z), salz, ITER_WAHL);
+        const roh = JSON.stringify(mische(pos[z] || [])).padEnd(laenge, ' ');
+        buchstaben[z] = { s: b64(salz), d: b64(await verschluesseln(k, text2bytes(roh))) };
+      }
+      teile.push({ varianten: [zeichen, ...liste(a.richtig)].map(antwortString.text), iter: ITER_CODE });
+      oeffentlich = { typ: 'buchstaben', gruppen: woerter.map((w) => w.length), iter: ITER_WAHL, buchstaben,
+        falschBuchstabe: liste(a.falschBuchstabe).map(String), falschSatz: (t.falschMeldungen || []).filter((x) => typeof x === 'string'), knopfWissen: a.knopfWissen || 'Ich weiß es!' };
+      break;
+    }
     case 'finalcode':
       oeffentlich = { typ: 'finalcode', frage: a.frage || '', hinweis: a.hinweis || '' };
       teile.push({ varianten: liste(a.richtig).map(antwortString.text), iter: ITER_CODE });
@@ -638,6 +666,8 @@ async function baueTuer(n, t) {
     }))) : undefined,
     vergleich: a.typ === 'deutung' ? a.felder.map((f) => ({ name: f.name, meins: f.meins })) : undefined,
     foto: maylaDatei(n) ? await bildDataUrl(maylaDatei(n), 2000, 85) : null,
+    wahl: a.typ === 'buchstaben' && l.wahl ? { sofort: { knopf: String(l.wahl.sofort.knopf), text: String(l.wahl.sofort.text) },
+      spaeter: { knopf: String(l.wahl.spaeter.knopf), text: String(l.wahl.spaeter.text), link: String(l.wahl.spaeter.link || '') } } : undefined,
     geschenk: l.geschenk ? {
       titel: l.geschenk.titel || '', text: l.geschenk.text || '',
       bild: l.geschenk.bild ? await bildDataUrl(M(l.geschenk.bild), 1600, 85) : null,
@@ -702,6 +732,8 @@ function geheimnisse(n, t) {
   if (['ziehen', 'auktion', 'bilder'].includes(a.typ)) for (const x of l.abschnitte || []) if (x?.titel) g.push(String(x.titel).slice(0, 40));
   if (l.link?.url) g.push(l.link.url);
   if (a.typ === 'deutung') for (const f of a.felder || []) if (f?.meins) g.push(String(f.meins).slice(0, 40));
+  if (a.typ === 'buchstaben') g.push(String(a.satz || ''), normalisiere(a.satz), ...liste(a.richtig));
+  for (const w of [l.wahl?.sofort?.text, l.wahl?.spaeter?.text]) if (w) g.push(String(w).slice(0, 40));
   if (l.geschenk?.text) g.push(l.geschenk.text.slice(0, 40));
   if (l.geschenk?.titel) g.push(l.geschenk.titel);
   return g.filter((s) => typeof s === 'string' && !/TODO/.test(s) && normalisiere(s).length >= 4);
@@ -753,6 +785,7 @@ async function main() {
     if (t.antwort?.typ === 'auktion') h.update('auktion-v2');
     if (t.antwort?.typ === 'schiebe') h.update('schiebe-v2');
     if (t.antwort?.typ === 'wimmel') h.update('wimmel-v1');
+    if (t.antwort?.typ === 'buchstaben') h.update('buchstaben-v1');
     if (t.antwort?.typ === 'bilder' && t.antwort.einzeln) h.update('bilder-einzeln-v1');
     if (t.antwort?.typ === 'auswahl' && t.antwort.sofort) h.update('auswahl-sofort-v1');
     if (t.antwort?.typ === 'quiz' && (t.antwort.optionenFest || t.loesung?.galerie)) h.update('quiz-fest-v1'); // größere Porträts
