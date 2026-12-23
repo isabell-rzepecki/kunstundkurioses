@@ -677,3 +677,4 @@ video { width: 100%; border: var(--rand); background: #000; }
 .schiebe-tipp-text { margin: 0; padding: 10px 12px; background: #fff8d6; border: 2px dashed var(--tinte); font-style: italic; }
 .schiebe-fertigbild { display: block; width: 100%; max-width: 560px; margin: 0 auto 18px; aspect-ratio: 1; object-fit: cover; border: var(--rand); box-shadow: var(--schatten); }
 .schiebe-brett.komplett .schiebe-vorlage { opacity: 1; transition: opacity .5s ease .5s; }
+.schiebe-erklaerung { max-width: 560px; margin: -4px auto 12px; font-size: 14px; opacity: .75; }

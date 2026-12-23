@@ -1,6 +1,6 @@
 // Wiederverwendbare Bausteine: Medien (Bild, Audio, Video, YouTube, Zoom, Hinweise)
 // und Antwort-Typen (Freitext, Auswahl, Schätzung, Zuordnung, Memory, Bilder, Finalcode).
-import { antwortString, teilOeffnen, aesSchluessel, entschluesseln, unb64, bytes2text } from './kern.js?v=31af8e83';
+import { antwortString, teilOeffnen, aesSchluessel, entschluesseln, unb64, bytes2text } from './kern.js?v=d869ed32';
 
 export function el(tag, attrs = {}, ...kinder) {
   const e = document.createElement(tag);
@@ -544,10 +544,10 @@ export function baueAntwort(def, { teilPruefen, teilExtra, absenden, zeigeGross 
       brett.append(vorlage, glanz);
       const zaehler = el('span', { class: 'schiebe-zaehler', 'aria-live': 'polite' });
       const neuKnopf = el('button', { type: 'button', class: 'knopf knopf-klein schiebe-neu' }, 'Neu mischen');
-      const vorlageKnopf = el('button', { type: 'button', class: 'knopf knopf-klein schiebe-vorlage-knopf' }, 'Vorlage zeigen');
-      const leiste = el('div', { class: 'schiebe-leiste' }, zaehler, el('span', { class: 'schiebe-knoepfe' }, vorlageKnopf, neuKnopf));
+      const leiste = el('div', { class: 'schiebe-leiste' }, zaehler, el('span', { class: 'schiebe-knoepfe' }, neuKnopf));
+      const erklaerung = el('p', { class: 'schiebe-erklaerung' }, 'Das Teil unten rechts fehlt absichtlich: Es taucht auf, sobald alle anderen Teile richtig liegen.');
       const unten = el('div', { class: 'schiebe-unten' });
-      form.append(leiste, brett, unten);
+      form.append(leiste, brett, erklaerung, unten);
 
       const zeichne = () => {
         zustand.st.forEach((k, f) => { kacheln[k].style.transform = `translate(${(f % N) * 100}%, ${Math.floor(f / N) * 100}%)`; });
@@ -557,7 +557,7 @@ export function baueAntwort(def, { teilPruefen, teilExtra, absenden, zeigeGross 
       let eingabeDa = false;
       const zeigeEingabe = () => {
         if (eingabeDa) return; eingabeDa = true;
-        leiste.classList.add('versteckt');
+        leiste.classList.add('versteckt'); erklaerung.remove();
         const input = el('input', { type: 'text', class: 'eingabe schiebe-eingabe', placeholder: def.platzhalter, 'aria-label': def.platzhalter, autocapitalize: 'off', autocorrect: 'off', autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'done' });
         const pruef = el('button', { type: 'button', class: 'knopf schiebe-pruefen' }, 'Prüfen');
         const tippText = el('p', { class: 'schiebe-tipp-text', hidden: '' }, def.hinweis);
@@ -620,7 +620,6 @@ export function baueAntwort(def, { teilPruefen, teilExtra, absenden, zeigeGross 
       });
       const wackle = (kachel) => { const t = kachel.style.transform; kachel.animate([{ transform: t }, { transform: `${t} translateX(-3%)` }, { transform: `${t} translateX(3%)` }, { transform: t }], { duration: 220 }); };
       neuKnopf.addEventListener('click', () => { if (zustand.fertig) return; zustand = { st: mischen(), zuege: 0, fertig: false }; merke(); brett.classList.add('mischt'); zeichne(); setTimeout(() => brett.classList.remove('mischt'), 450); });
-      vorlageKnopf.addEventListener('click', () => { brett.classList.add('vorlage-an'); vorlageKnopf.disabled = true; setTimeout(() => { brett.classList.remove('vorlage-an'); vorlageKnopf.disabled = false; }, 2000); });
       brett.classList.add('ohne-animation'); zeichne(); requestAnimationFrame(() => requestAnimationFrame(() => brett.classList.remove('ohne-animation')));
       if (zustand.fertig) fertigMachen(false);
       hinweisLeer = 'Bitte gib zuerst eine Antwort ein.';
@@ -1584,32 +1583,31 @@ function hammerSchlag(ziel) {
 
 /** Eigene Hintergrundmusik (MP3, ohne Tags) in Dauerschleife, leise eingeblendet; Lautsprecher-Knopf oben rechts. */
 function dateiMusik({ datei, lautstaerke = 0.4 }) {
+  // Audio-Element statt komplett dekodiertem Puffer: braucht auf dem Handy kaum Speicher.
+  // Lautstärke und Einblenden über Web Audio (auf dem iPhone lässt sich audio.volume nicht setzen).
   let an = true;
   try { an = localStorage.getItem(TON_SPEICHER) !== 'aus'; } catch { /* egal */ }
-  let puffer = null, laeuft = null, beendet = false, laedt = null;
-  const lade = async () => {
-    if (puffer) return puffer;
-    if (!laedt) laedt = (async () => { const c = tonEntsperren(); const roh = await (await fetch(datei)).arrayBuffer(); puffer = await new Promise((ok, nein) => c.decodeAudioData(roh, ok, nein)); return puffer; })();
-    return laedt;
+  let audio = null, g = null, beendet = false, quelleUrl = null;
+  const vorbereiten = async () => {
+    if (audio) return;
+    const c = tonEntsperren(); if (!c) return;
+    audio = new Audio(); audio.loop = true; audio.preload = 'auto'; audio.setAttribute('playsinline', '');
+    try { quelleUrl = URL.createObjectURL(await (await fetch(datei)).blob()); audio.src = quelleUrl; } catch { audio.src = datei; }
+    g = c.createGain(); g.gain.value = 0.0001;
+    try { c.createMediaElementSource(audio).connect(g).connect(c.destination); } catch { g = null; audio.volume = lautstaerke; }
   };
   async function start() {
-    if (laeuft || beendet || !an) return;
-    const c = tonEntsperren(); if (!c) return;
-    laeuft = { wartet: true };
-    try { await lade(); } catch { laeuft = null; return; }
-    if (beendet || !an || !laeuft?.wartet) { laeuft = null; return; }
-    if (c.state === 'suspended') { try { await c.resume(); } catch { /* egal */ } }
-    const quelle = c.createBufferSource(); quelle.buffer = puffer; quelle.loop = true;
-    const g = c.createGain(); g.gain.setValueAtTime(0.0001, c.currentTime); g.gain.exponentialRampToValueAtTime(lautstaerke, c.currentTime + 2.5);
-    quelle.connect(g).connect(c.destination); quelle.start();
-    laeuft = { quelle, g };
+    if (beendet || !an) return;
+    await vorbereiten(); if (!audio || beendet || !an || !audio.paused) return;
+    const c = tonEntsperren(); if (c?.state === 'suspended') { try { await c.resume(); } catch { /* egal */ } }
+    try { await audio.play(); } catch { return; }
+    if (g) { const t = c.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(Math.max(g.gain.value, 0.0001), t); g.gain.exponentialRampToValueAtTime(lautstaerke, t + 2.5); }
   }
-  function stopp() {
-    if (!laeuft) return;
-    const l = laeuft; laeuft = null; if (!l.quelle) return;
-    const c = tonEntsperren(); const t = c.currentTime;
-    l.g.gain.cancelScheduledValues(t); l.g.gain.setValueAtTime(Math.max(l.g.gain.value, 0.0001), t); l.g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5);
-    setTimeout(() => { try { l.quelle.stop(); } catch { /* egal */ } l.g.disconnect(); }, 600);
+  function stopp(endgueltig = false) {
+    if (!audio) return;
+    const a = audio, c = tonEntsperren();
+    if (g && c) { const t = c.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(Math.max(g.gain.value, 0.0001), t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5); }
+    setTimeout(() => { if (!an || endgueltig) a.pause(); if (endgueltig) { a.removeAttribute('src'); a.load(); if (quelleUrl) URL.revokeObjectURL(quelleUrl); } }, 550);
   }
   const knopf = el('button', { type: 'button', class: 'ton-knopf ton-knopf-ecke' });
   const beschriften = () => { knopf.textContent = an ? '🔊' : '🔇'; knopf.setAttribute('aria-pressed', String(an)); knopf.setAttribute('aria-label', an ? 'Musik ausschalten' : 'Musik einschalten'); knopf.title = knopf.getAttribute('aria-label'); };
@@ -1624,7 +1622,7 @@ function dateiMusik({ datei, lautstaerke = 0.4 }) {
   // Start bei der ersten Berührung im Türchen (iOS/Android geben Ton erst nach einer Interaktion frei)
   const ersteBeruehrung = () => { if (!beendet && an) start(); };
   fenster?.addEventListener('pointerdown', ersteBeruehrung, { capture: true });
-  fenster?.addEventListener('close', () => { beendet = true; stopp(); fenster.removeEventListener('pointerdown', ersteBeruehrung, { capture: true }); }, { once: true });
+  fenster?.addEventListener('close', () => { beendet = true; stopp(true); fenster.removeEventListener('pointerdown', ersteBeruehrung, { capture: true }); }, { once: true });
   if (an) setTimeout(() => { if (!beendet && tonBereit()) start(); }, 200);
   return { knopf, ecke: true };
 }
