@@ -79,11 +79,11 @@ function todoStellen(obj, pfad = '') {
 
 const maylaGewarnt = new Set();
 function maylaDatei(n) {
-  const dir = path.join(PRIV, 'mayla');
-  if (!fs.existsSync(dir)) return null;
+  // Tür 24: Finale-Foto darf auch mayla-finale.jpg heißen und auch im Medienordner der Tür liegen
+  const ordner = [path.join(PRIV, 'mayla'), ...(n === 24 ? [path.join(PRIV, 'medien', 'tuer-24')] : [])].filter((d) => fs.existsSync(d));
+  if (!ordner.length) return null;
   // Liegen mehrere Dateien da (z. B. alte .jpg und neue .png), gewinnt die zuletzt geänderte
-  const alle = fs.readdirSync(dir).filter((x) => new RegExp(`^mayla-(${nn(n)}${n === 24 ? '|finale' : ''})\\.(jpe?g|png|webp)$`, 'i').test(x))
-    .map((x) => path.join(dir, x)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs);
+  const alle = ordner.flatMap((dir) => fs.readdirSync(dir).filter((x) => new RegExp(`^mayla[-_ ]?(${nn(n)}${n === 24 ? '|finale' : ''})\\.(jpe?g|png|webp|heic)$`, 'i').test(x)).map((x) => path.join(dir, x))).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs);
   if (alle.length > 1 && !maylaGewarnt.has(n)) { maylaGewarnt.add(n); warnungen.push(`Tür ${n}: mehrere Mayla-Fotos gefunden (${alle.map((x) => path.basename(x)).join(', ')}) – verwendet wird das neueste: ${path.basename(alle[0])}`); }
   return alle[0] || null;
 }
@@ -255,7 +255,8 @@ function pruefe(n, t) {
     const l = t.loesung?.wahl;
     if (l && !(l.sofort?.knopf && l.sofort?.text && l.spaeter?.knopf && l.spaeter?.text)) fehler.push('loesung.wahl braucht sofort {knopf, text} und spaeter {knopf, text, link}');
   }
-  if ((n !== 24 || a.typ === 'buchstaben') && !maylaDatei(n)) {
+  if (n === 24 && a.typ === 'buchstaben' && !maylaDatei(n)) warnungen.push('Tür 24: kein Finale-Foto gefunden (erwartet private/mayla/mayla-finale.jpg oder private/medien/tuer-24/mayla-finale.jpg) – das Finale erscheint ohne Foto.');
+  if (n !== 24 && !maylaDatei(n)) {
     const da = ordnerInhalt(path.join(PRIV, 'mayla')).filter((x) => x.toLowerCase().includes(`mayla-${nn(n)}`) || x.toLowerCase().includes(`mayla-${n}.`) || x.toLowerCase().includes(`mayla ${n}`));
     fehler.push(`Mayla-Foto fehlt: erwartet private/mayla/mayla-${nn(n)}.jpg (oder .jpeg/.png/.webp)` + (da.length ? ` – gefunden wurde aber: ${da.join(', ')}` : ''));
   }
