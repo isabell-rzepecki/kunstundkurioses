@@ -140,6 +140,7 @@ function referenzierteDateien(n, t) {
   if (a.typ === 'bilder') for (const b of a.bilder || []) if (b.datei) liste.push(b.datei);
   if (a.typ === 'ziehen') for (const w of a.werke || []) if (w.bild) liste.push(w.bild);
   if (a.typ === 'schiebe' && a.bild) liste.push(a.bild);
+  if (a.typ === 'wimmel' && a.bild) liste.push(a.bild);
   if (/\.mp3$/i.test(t.hintergrundmusik || '')) liste.push(t.hintergrundmusik);
   if (a.typ === 'auktion') for (const w of Object.values(a.werke || {})) if (w?.bild) liste.push(w.bild);
   if (a.typ === 'linien') for (const p of a.paare || []) { const d = p.bild || portraetDatei(n, p.name || ''); if (d) liste.push(path.basename(d)); }
@@ -157,7 +158,7 @@ function pruefe(n, t) {
   for (const k of ['titel', 'aufgabe']) if (!String(t[k] ?? '').trim()) fehler.push(`${k} ist leer`);
   const a = t.antwort || {};
   if (n !== 24 && a.typ !== 'deutung' && !String(t.loesung?.text ?? '').trim()) fehler.push('loesung.text ist leer');
-  const typen = ['freitext', 'auswahl', 'schaetzung', 'zuordnung', 'memory', 'bilder', 'finalcode', 'deutung', 'quiz', 'regler', 'linien', 'wahrfalsch', 'ziehen', 'auktion', 'schiebe'];
+  const typen = ['freitext', 'auswahl', 'schaetzung', 'zuordnung', 'memory', 'bilder', 'finalcode', 'deutung', 'quiz', 'regler', 'linien', 'wahrfalsch', 'ziehen', 'auktion', 'schiebe', 'wimmel'];
   if (!typen.includes(a.typ)) fehler.push(`antwort.typ muss einer von ${typen.join('/')} sein`);
   const liste = (x) => (Array.isArray(x) ? x : x ? [x] : []);
   if (a.typ === 'freitext' && Array.isArray(a.felder)) {
@@ -211,6 +212,11 @@ function pruefe(n, t) {
   if (a.typ === 'bilder' && a.einzeln) {
     for (const [i, b] of (a.bilder || []).entries()) if (!b?.datei || !liste(b.richtig).length) fehler.push(`antwort.bilder[${i}] braucht datei und richtig`);
     for (const [i, x] of (t.loesung?.abschnitte || []).entries()) if (!(Number.isInteger(x?.werk) && x.werk >= 1 && x.werk <= (a.bilder || []).length)) fehler.push(`loesung.abschnitte[${i}].werk muss eine Bild-Nummer sein`);
+  }
+  if (a.typ === 'wimmel') {
+    if (!a.bild) fehler.push('antwort.bild fehlt (das Wimmelbild)');
+    const b = a.bereich || {};
+    if (![b.x, b.y, b.breite, b.hoehe].every((v) => Number.isFinite(v) && v >= 0) || !(b.breite > 0 && b.hoehe > 0)) fehler.push('antwort.bereich braucht x, y, breite, hoehe (Trefferbereich in Pixeln im Original)');
   }
   if (a.typ === 'schiebe') {
     if (!a.bild) fehler.push('antwort.bild fehlt (das Cover fürs Puzzle)');
@@ -510,6 +516,24 @@ async function baueTuer(n, t) {
       oeffentlich = { typ: 'auktion', frage: a.frage || '', werke, saetze, pruefungen, mindestens, falsch: (t.falschMeldungen || []).filter((x) => typeof x === 'string') };
       break;
     }
+    case 'wimmel': {
+      // Wimmelbild: nicht hochskalieren, höchstens 5000 px breit; Trefferbereich mitskalieren.
+      // Unsichtbares Raster (Zellen von `raster` px): jede Zelle, die den Bereich berührt, wrappt den Inhaltsschlüssel.
+      const meta0 = await sharp(M(a.bild)).rotate().metadata();
+      const hoch = (meta0.orientation || 1) >= 5;
+      const W0 = hoch ? meta0.height : meta0.width, H0 = hoch ? meta0.width : meta0.height;
+      const f = W0 > 5000 ? 5000 / W0 : 1;
+      const W = Math.round(W0 * f), H = Math.round(H0 * f), R = a.raster || 15;
+      const gross = await sharp(M(a.bild)).rotate().resize({ width: W, height: H, fit: 'fill' }).jpeg({ quality: 80, progressive: true, mozjpeg: true }).toBuffer();
+      const klein = await sharp(M(a.bild)).rotate().resize({ width: Math.min(1600, W), withoutEnlargement: true }).jpeg({ quality: 75, progressive: true, mozjpeg: true }).toBuffer();
+      const b = a.bereich, x0 = b.x * f, y0 = b.y * f, x1 = (b.x + b.breite) * f, y1 = (b.y + b.hoehe) * f;
+      const varianten = [];
+      for (let c = Math.floor(x0 / R); c <= Math.floor(x1 / R); c++) for (let r = Math.floor(y0 / R); r <= Math.floor(y1 / R); r++) varianten.push(antwortString.wahl(`c${c}r${r}`));
+      teile.push({ varianten, iter: ITER_TEXT });
+      oeffentlich = { typ: 'wimmel', bild: 'data:image/jpeg;base64,' + gross.toString('base64'), vorschau: 'data:image/jpeg;base64,' + klein.toString('base64'), breite: W, hoehe: H, raster: R, maxZoom: a.maxZoom || 8,
+        hinweise: (a.hinweise || []).map(String), hinweisKnopf: a.hinweisKnopf || 'Tipp', falsch: (t.falschMeldungen || []).filter((x) => typeof x === 'string') };
+      break;
+    }
     case 'schiebe': {
       // Schiebepuzzle 3 × 3 (das Bild ist kein Geheimnis), danach Freitext; die Antwort öffnet den Inhalt
       const buf = await sharp(M(a.bild)).rotate().resize({ width: 900, height: 900, fit: 'cover', position: 'centre' }).webp({ quality: 82 }).toBuffer();
@@ -728,6 +752,7 @@ async function main() {
     if (t.antwort?.typ === 'wahrfalsch') h.update('wahrfalsch-v2');
     if (t.antwort?.typ === 'auktion') h.update('auktion-v2');
     if (t.antwort?.typ === 'schiebe') h.update('schiebe-v2');
+    if (t.antwort?.typ === 'wimmel') h.update('wimmel-v1');
     if (t.antwort?.typ === 'bilder' && t.antwort.einzeln) h.update('bilder-einzeln-v1');
     if (t.antwort?.typ === 'auswahl' && t.antwort.sofort) h.update('auswahl-sofort-v1');
     if (t.antwort?.typ === 'quiz' && (t.antwort.optionenFest || t.loesung?.galerie)) h.update('quiz-fest-v1'); // größere Porträts

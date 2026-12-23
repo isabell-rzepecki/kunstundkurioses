@@ -1,5 +1,5 @@
-import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=d869ed32';
-import { baueMedien, baueAntwort, el, tonEntsperren, hintergrundMusik } from './aufgaben.js?v=d869ed32';
+import { b64, unb64, text2bytes, aesSchluessel, entschluesseln, bytes2text, teilOeffnen, xorAlle } from './kern.js?v=9dac2346';
+import { baueMedien, baueAntwort, el, tonEntsperren, hintergrundMusik } from './aufgaben.js?v=9dac2346';
 
 // ------------------------------------------------------------ Saalplan
 // Bewusst gemischte Reihenfolge; g = Format (b = breit, h = hoch, g = groß)
@@ -242,6 +242,11 @@ async function oeffneTuer(n) {
     if (r.ok) {
       aufgabeBox.classList.add('eingeklappt');
       const fb = fertigBild(); if (fb) inhalt.append(fb);
+      // Wimmelbild: bleibt auf Mayla gezoomt über der Auflösung
+      if (aufgabe.antwort?.typ === 'wimmel') {
+        const w = baueAntwort(aufgabe.antwort, { geloest: String(FORTSCHRITT[n].a?.[0] || ''), teilPruefen: async () => null, teilExtra: async () => null, absenden: () => {}, zeigeGross });
+        w.el.classList.add('ergebnis'); inhalt.append(w.el);
+      }
       inhalt.append(loesungsBox);
       zeigeLoesung(n, r.loesung, loesungsBox, false, FORTSCHRITT[n].a);
       return;
@@ -265,7 +270,7 @@ async function oeffneTuer(n) {
         FORTSCHRITT[n] = { a: antworten, t: Date.now() };
         speichereFortschritt(FORTSCHRITT);
         meldung.textContent = '';
-        const fb = fertigBild(); if (fb) antwort.el.replaceWith(fb); else antwort.el.remove();
+        const fb = fertigBild(); if (fb) antwort.el.replaceWith(fb); else if (aufgabe.antwort.typ === 'wimmel') antwort.el.classList.add('ergebnis'); else antwort.el.remove();
         meldung.remove();
         aufgabeBox.classList.add('eingeklappt');
         inhalt.append(loesungsBox);

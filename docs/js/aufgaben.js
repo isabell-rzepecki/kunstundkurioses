@@ -1,6 +1,6 @@
 // Wiederverwendbare Bausteine: Medien (Bild, Audio, Video, YouTube, Zoom, Hinweise)
 // und Antwort-Typen (Freitext, Auswahl, Schätzung, Zuordnung, Memory, Bilder, Finalcode).
-import { antwortString, teilOeffnen, aesSchluessel, entschluesseln, unb64, bytes2text } from './kern.js?v=d869ed32';
+import { antwortString, teilOeffnen, aesSchluessel, entschluesseln, unb64, bytes2text } from './kern.js?v=9dac2346';
 
 export function el(tag, attrs = {}, ...kinder) {
   const e = document.createElement(tag);
@@ -113,7 +113,7 @@ function hinweise(liste, start = 1, knopfText = '', beiFalsch = false) {
 }
 
 // ------------------------------------------------------------------ Antworten
-export function baueAntwort(def, { teilPruefen, teilExtra, absenden, zeigeGross }) {
+export function baueAntwort(def, { teilPruefen, teilExtra, absenden, zeigeGross, geloest = null }) {
   const form = el('form', { class: `antwort antwort-${def.typ}`, autocomplete: 'off' });
   if (def.frage) form.append(el('p', { class: 'antwort-frage' }, def.frage));
   const knopf = el('button', { class: 'knopf knopf-haupt', type: 'submit' }, def.typ === 'finalcode' ? 'Code einlösen' : def.typ === 'deutung' ? 'Abschicken & vergleichen' : 'Prüfen');
@@ -501,6 +501,159 @@ export function baueAntwort(def, { teilPruefen, teilExtra, absenden, zeigeGross 
       })();
       sammeln = () => (wahl.length === R ? [antwortString.wahl(`${satz + 1}|${wahl}`)] : null);
       hinweisLeer = 'Bitte biete zuerst in allen Runden.';
+      break;
+    }
+    case 'wimmel': {
+      // Wimmelbild mit eigenem Zoom (Pinch, Mausrad, Ziehen, Doppeltipp, +/−). Ein einzelner Tipp ohne Ziehen = „Hier ist Mayla“.
+      // Geprüft wird die Rasterzelle im Originalbild – die Position steht nirgends im Klartext.
+      knopf.hidden = true;
+      const W = def.breite, H = def.hoehe, R = def.raster, MAX = def.maxZoom || 8;
+      const rahmen = el('div', { class: 'wimmel-rahmen', role: 'application', 'aria-label': 'Wimmelbild: zoomen, verschieben und auf Mayla tippen' });
+      rahmen.style.aspectRatio = `${W} / ${H}`;
+      rahmen.style.width = `min(100%, calc(78vh * ${W / H}))`;
+      const ebene = el('div', { class: 'wimmel-ebene' });
+      const bild = el('img', { src: def.vorschau, alt: 'Wimmelbild', draggable: 'false' });
+      const marken = el('div', { class: 'wimmel-marken' });
+      ebene.append(bild, marken); rahmen.append(ebene);
+      // Große Version nachladen
+      const gross = new Image(); gross.onload = () => { bild.src = def.bild; }; gross.src = def.bild;
+      const steuer = el('div', { class: 'wimmel-steuer' });
+      const kn = (text, label) => el('button', { type: 'button', class: 'knopf knopf-klein wimmel-knopf', 'aria-label': label }, text);
+      const plus = kn('+', 'Hineinzoomen'), minus = kn('−', 'Herauszoomen'), zurueck = kn('Zurücksetzen', 'Ansicht zurücksetzen');
+      steuer.append(minus, plus, zurueck);
+      const status = el('p', { class: 'wimmel-status', role: 'status', 'aria-live': 'polite' });
+      const quer = W > H ? el('p', { class: 'wimmel-quer' }, 'Tipp: Dreh dein Handy quer.') : null;
+      const tipps = el('div', { class: 'wimmel-tipps' });
+      if (def.hinweise?.length) {
+        const liste = el('ol', { class: 'wimmel-tipp-liste' });
+        let n = 0;
+        const tk = el('button', { type: 'button', class: 'schiebe-tipp wimmel-tipp-knopf' }, `💡 ${def.hinweisKnopf}`);
+        tk.addEventListener('click', () => {
+          liste.append(el('li', {}, def.hinweise[n++]));
+          if (n >= def.hinweise.length) tk.remove(); else tk.textContent = `💡 Noch ein ${def.hinweisKnopf} (${n + 1}/${def.hinweise.length})`;
+        });
+        tipps.append(tk, liste);
+      }
+      form.append(rahmen, steuer);
+      if (quer) form.append(quer);
+      form.append(status, tipps);
+
+      let s = 1, tx = 0, ty = 0, fertig = false, beschaeftigt = false;
+      const bw = () => rahmen.clientWidth, bh = () => rahmen.clientHeight;
+      const anwenden = (weich) => {
+        s = Math.min(MAX, Math.max(1, s));
+        tx = Math.min(0, Math.max(bw() - bw() * s, tx)); ty = Math.min(0, Math.max(bh() - bh() * s, ty));
+        ebene.style.transition = weich ? 'transform .55s cubic-bezier(.2, .7, .2, 1)' : 'none';
+        ebene.style.transform = `translate(${tx}px, ${ty}px) scale(${s})`;
+        rahmen.style.setProperty('--s', s);
+        minus.disabled = s <= 1.001; plus.disabled = s >= MAX - 0.001;
+      };
+      const zoomUm = (faktor, px, py, weich) => { const ns = Math.min(MAX, Math.max(1, s * faktor)), f = ns / s; tx = px - (px - tx) * f; ty = py - (py - ty) * f; s = ns; anwenden(weich); };
+      const zentriere = (ox, oy, ns, weich) => { s = ns; tx = bw() / 2 - (ox / W) * bw() * ns; ty = bh() / 2 - (oy / H) * bh() * ns; anwenden(weich); };
+      plus.addEventListener('click', () => zoomUm(1.6, bw() / 2, bh() / 2, true));
+      minus.addEventListener('click', () => zoomUm(1 / 1.6, bw() / 2, bh() / 2, true));
+      zurueck.addEventListener('click', () => { s = 1; tx = ty = 0; anwenden(true); });
+      rahmen.addEventListener('wheel', (e) => { e.preventDefault(); const r = rahmen.getBoundingClientRect(); zoomUm(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0018)), e.clientX - r.left, e.clientY - r.top, false); }, { passive: false });
+      window.addEventListener('resize', () => anwenden(false));
+
+      const kreis = (ox, oy, klasse) => {
+        const k = el('span', { class: `wimmel-kreis ${klasse || ''}`, 'aria-hidden': 'true' });
+        k.style.left = `${(ox / W) * 100}%`; k.style.top = `${(oy / H) * 100}%`;
+        marken.append(k); return k;
+      };
+      const ton = ziehenTon();
+      const antworten = async (cx, cy) => {
+        if (fertig || beschaeftigt) return;
+        const r = rahmen.getBoundingClientRect();
+        const ox = ((cx - r.left - tx) / s / bw()) * W, oy = ((cy - r.top - ty) / s / bh()) * H;
+        if (ox < 0 || oy < 0 || ox >= W || oy >= H) return;
+        beschaeftigt = true; tonEntsperren();
+        const k = kreis(ox, oy, 'pruefe');
+        const antwort = antwortString.wahl(`c${Math.floor(ox / R)}r${Math.floor(oy / R)}`);
+        const ok = await teilPruefen(0, antwort).catch(() => null);
+        k.classList.remove('pruefe');
+        if (!ok) {
+          k.classList.add('falsch'); ton.falsch(); navigator.vibrate?.(60);
+          const f = def.falsch?.length ? def.falsch : ['Leider nicht. Such weiter!'];
+          let satz = f[Math.floor(Math.random() * f.length)];
+          if (f.length > 1) while (satz === status.textContent) satz = f[Math.floor(Math.random() * f.length)];
+          status.className = 'wimmel-status falsch'; void status.offsetWidth; status.classList.add('wackeln'); status.textContent = satz;
+          setTimeout(() => k.remove(), 1100);
+          beschaeftigt = false; return;
+        }
+        fertig = true; rahmen.classList.add('gefunden');
+        k.classList.add('richtig'); ton.fertig();
+        status.className = 'wimmel-status richtig'; status.textContent = 'Da ist sie!';
+        zentriere(ox, oy, Math.min(MAX, 4), true);
+        setTimeout(() => feenstaub(k, 30, true), 550);
+        setTimeout(() => absenden([antwort]), 1900);
+      };
+
+      // Zeiger: ein Finger/Maus = verschieben oder tippen, zwei Finger = zoomen
+      const zeiger = new Map();
+      let geste = null, letzterTipp = null, tippUhr = null;
+      const tipp = (cx, cy) => {
+        const jetzt = Date.now();
+        if (letzterTipp && jetzt - letzterTipp.t < 320 && Math.hypot(cx - letzterTipp.x, cy - letzterTipp.y) < 40) {
+          // Doppeltipp: hineinzoomen, keine Antwort
+          clearTimeout(tippUhr); tippUhr = null; letzterTipp = null;
+          const r = rahmen.getBoundingClientRect(); zoomUm(2.5, cx - r.left, cy - r.top, true);
+          return;
+        }
+        letzterTipp = { t: jetzt, x: cx, y: cy };
+        clearTimeout(tippUhr);
+        tippUhr = setTimeout(() => { tippUhr = null; letzterTipp = null; antworten(cx, cy); }, 320);
+      };
+      rahmen.addEventListener('pointerdown', (e) => {
+        if (e.button > 0) return;
+        try { rahmen.setPointerCapture(e.pointerId); } catch { /* egal */ }
+        zeiger.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (zeiger.size === 1) geste = { art: 'pan', sx: e.clientX, sy: e.clientY, tx, ty, t: Date.now(), bewegt: false };
+        else if (zeiger.size === 2) {
+          const [a, b] = [...zeiger.values()], r = rahmen.getBoundingClientRect();
+          geste = { art: 'pinch', d: Math.hypot(a.x - b.x, a.y - b.y) || 1, s, tx, ty, mx: (a.x + b.x) / 2 - r.left, my: (a.y + b.y) / 2 - r.top, bewegt: true };
+          clearTimeout(tippUhr); tippUhr = null; letzterTipp = null;
+        }
+      });
+      rahmen.addEventListener('pointermove', (e) => {
+        if (!zeiger.has(e.pointerId) || !geste) return;
+        zeiger.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (geste.art === 'pan') {
+          const dx = e.clientX - geste.sx, dy = e.clientY - geste.sy;
+          if (!geste.bewegt && Math.hypot(dx, dy) > 8) geste.bewegt = true;
+          if (geste.bewegt) { tx = geste.tx + dx; ty = geste.ty + dy; anwenden(false); }
+        } else if (zeiger.size >= 2) {
+          const [a, b] = [...zeiger.values()], r = rahmen.getBoundingClientRect();
+          const ns = Math.min(MAX, Math.max(1, geste.s * Math.hypot(a.x - b.x, a.y - b.y) / geste.d));
+          const mx = (a.x + b.x) / 2 - r.left, my = (a.y + b.y) / 2 - r.top;
+          const ix = (geste.mx - geste.tx) / geste.s, iy = (geste.my - geste.ty) / geste.s;
+          s = ns; tx = mx - ix * ns; ty = my - iy * ns; anwenden(false);
+        }
+      });
+      const loslassen = (e) => {
+        if (!zeiger.has(e.pointerId)) return;
+        zeiger.delete(e.pointerId);
+        if (geste?.art === 'pan' && e.type === 'pointerup' && !geste.bewegt && Date.now() - geste.t < 600) tipp(e.clientX, e.clientY);
+        if (zeiger.size === 1) { const [p] = [...zeiger.values()]; geste = { art: 'pan', sx: p.x, sy: p.y, tx, ty, t: 0, bewegt: true }; }
+        else if (!zeiger.size) geste = null;
+      };
+      rahmen.addEventListener('pointerup', loslassen);
+      rahmen.addEventListener('pointercancel', loslassen);
+      rahmen.addEventListener('contextmenu', (e) => e.preventDefault());
+      rahmen.addEventListener('dragstart', (e) => e.preventDefault());
+      requestAnimationFrame(() => anwenden(false));
+
+      // Schon gelöst (erneut geöffnet): direkt auf Mayla gezoomt, grüner Kreis
+      const m = /c(\d+)r(\d+)/.exec(geloest || '');
+      if (m) {
+        fertig = true; rahmen.classList.add('gefunden');
+        const ox = (Number(m[1]) + 0.5) * R, oy = (Number(m[2]) + 0.5) * R;
+        kreis(ox, oy, 'richtig');
+        const hin = () => { if (bw()) zentriere(ox, oy, Math.min(MAX, 4), false); else requestAnimationFrame(hin); };
+        requestAnimationFrame(hin);
+      }
+      sammeln = () => null;
+      hinweisLeer = 'Tipp auf die Stelle, an der du Mayla siehst.';
       break;
     }
     case 'schiebe': {

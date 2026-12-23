@@ -678,3 +678,29 @@ video { width: 100%; border: var(--rand); background: #000; }
 .schiebe-fertigbild { display: block; width: 100%; max-width: 560px; margin: 0 auto 18px; aspect-ratio: 1; object-fit: cover; border: var(--rand); box-shadow: var(--schatten); }
 .schiebe-brett.komplett .schiebe-vorlage { opacity: 1; transition: opacity .5s ease .5s; }
 .schiebe-erklaerung { max-width: 560px; margin: -4px auto 12px; font-size: 14px; opacity: .75; }
+
+/* ------------------------------------------------------------ Wimmelbild */
+.wimmel-rahmen { position: relative; margin: 0 auto 10px; max-width: 100%; overflow: hidden; border: var(--rand); box-shadow: var(--schatten); background: #1d1d1d; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; cursor: crosshair; --s: 1; }
+.wimmel-ebene { position: absolute; inset: 0; transform-origin: 0 0; will-change: transform; }
+.wimmel-ebene img { display: block; width: 100%; height: 100%; pointer-events: none; -webkit-user-drag: none; }
+.wimmel-marken { position: absolute; inset: 0; pointer-events: none; }
+.wimmel-kreis { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 0 0 2px var(--tinte), inset 0 0 0 2px var(--tinte); transform: scale(calc(1 / var(--s))); transition: border-color .2s, opacity .4s; }
+.wimmel-kreis.pruefe { animation: wimmel-puls .7s ease-in-out infinite; }
+.wimmel-kreis.falsch { border-color: var(--rot); animation: wimmel-wackeln .4s; opacity: 0; transition: opacity .5s ease .6s; }
+.wimmel-kreis.richtig { border-color: #36d27a; border-width: 4px; width: 64px; height: 64px; margin: -32px 0 0 -32px; box-shadow: 0 0 0 2px var(--tinte), 0 0 18px 4px rgba(54, 210, 122, .7); }
+@keyframes wimmel-puls { 50% { opacity: .5; } }
+@keyframes wimmel-wackeln { 25% { translate: -6px 0; } 50% { translate: 6px 0; } 75% { translate: -3px 0; } }
+.wimmel-steuer { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 0 0 8px; }
+.wimmel-steuer .knopf { margin: 0; min-width: 44px; min-height: 44px; font-size: 18px; }
+.wimmel-quer { display: none; text-align: center; margin: 0 0 8px; font-size: 14px; opacity: .75; }
+@media (orientation: portrait) and (max-width: 700px) { .wimmel-quer { display: block; } }
+.wimmel-status { margin: 0 0 10px; min-height: 1.4em; text-align: center; font-weight: 600; }
+.wimmel-status.falsch { color: var(--rot); }
+.wimmel-status.richtig { color: var(--tanne); }
+.wimmel-tipps { display: grid; gap: 6px; }
+.wimmel-tipp-liste { margin: 0; padding-left: 22px; display: grid; gap: 6px; }
+.wimmel-tipp-liste li { padding: 8px 10px; background: #fff8d6; border: 2px dashed var(--tinte); font-style: italic; }
+.wimmel-tipp-liste:empty { display: none; }
+.wimmel-rahmen.gefunden { cursor: grab; }
+.antwort-wimmel.ergebnis .wimmel-status, .antwort-wimmel.ergebnis .wimmel-tipps, .antwort-wimmel.ergebnis .wimmel-quer { display: none; }
+.antwort-wimmel.ergebnis { margin-bottom: 18px; }
